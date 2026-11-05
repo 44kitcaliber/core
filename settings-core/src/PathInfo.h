@@ -1,0 +1,70 @@
+#pragma once
+
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+
+#include <QtQml/qqmlregistration.h>
+
+class QProcess;
+
+// LerpFiles.PathInfo: what a file manager knows about a path, natively.
+//
+//   info(path)             -> { path, kind: "d"|"f"|"x", mime, icon, genericIcon, thumb }
+//   requestThumbnail(path) -> thumbnailReady(path, thumb) once a preview exists
+//
+// Follows the freedesktop Thumbnail Managing Standard the way GIO/Nautilus do:
+// the shared cache ($XDG_CACHE_HOME/thumbnails/<size>/md5(uri).png) is valid only
+// when its Thumb::MTime matches the file, and missing previews are made by the
+// system thumbnailers ($XDG_DATA_DIRS/thumbnailers/*.thumbnailer) and saved back
+// into the shared "large" cache with Thumb::URI / Thumb::MTime, so the file
+// manager reuses them too. MIME types and icons come from shared-mime-info.
+class PathInfo : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+public:
+    explicit PathInfo(QObject *parent = nullptr);
+    ~PathInfo() override;
+
+    Q_INVOKABLE QVariantMap info(const QString &path) const;
+    Q_INVOKABLE void requestThumbnail(const QString &path);
+
+    struct Thumbnailer {
+        QString exec;
+        QStringList mimeTypes;
+    };
+
+    // Exposed for the tests.
+    static QString fileUri(const QString &path);       // GLib's g_filename_to_uri escaping
+    static QString thumbnailKey(const QString &path);  // md5 hex of fileUri()
+    static QString sharedThumbnail(const QString &path);
+    static QString pngText(const QString &file, const QString &key);
+    static QList<Thumbnailer> thumbnailers();
+    static QStringList expandExec(const QString &exec, const QString &input,
+                                  const QString &output, int size);
+
+signals:
+    void thumbnailReady(const QString &path, const QString &thumb);
+
+private:
+    struct Job {
+        QString path;
+        QString mime;
+        QStringList candidates;   // Exec lines still to try, best match first
+    };
+    void pump();
+    void startJob(Job job);
+    void finishJob(QProcess *process, const Job &job, const QString &tmp, bool ok);
+
+    QList<Job> m_queue;
+    QSet<QString> m_inFlight;     // queued or running
+    QSet<QString> m_failed;       // no thumbnailer managed it this session
+    int m_running = 0;
+};
