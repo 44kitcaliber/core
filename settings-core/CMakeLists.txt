@@ -73,3 +73,46 @@ qt_add_qml_module(settingscore
 )
 target_link_libraries(settingscore PRIVATE settings_core Qt6::Qml)
 lerp_stage_qml_backing(settingscore)
+
+qt_add_qml_module(lerpfiles
+    URI LerpFiles
+    VERSION 1.0
+    SOURCES
+        src/FileUtils.cpp
+        src/FileUtils.h
+        src/PathInfo.cpp
+        src/PathInfo.h
+        src/Thumbnails.cpp
+        src/Thumbnails.h
+        src/DesktopFiles.cpp
+        src/DesktopFiles.h
+        src/XdgDirs.cpp
+        src/XdgDirs.h
+        src/Trash.cpp
+        src/Trash.h
+        src/AtomicFile.cpp
+        src/AtomicFile.h
+        src/ThemeIconCache.cpp
+        src/ThemeIconCache.h
+        src/IconCache.cpp
+        src/IconCache.h
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpFiles"
+)
+target_include_directories(lerpfiles PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(lerpfiles PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
+lerp_stage_qml_backing(lerpfiles)
+
+# Staged beside LerpFiles so module installation copies it without a second step.
+qt_add_executable(lerp-icon-cache
+    src/iconcache_main.cpp
+    src/FileUtils.cpp
+    src/FileUtils.h
+    src/ThemeIconCache.cpp
+    src/ThemeIconCache.h
+)
+target_include_directories(lerp-icon-cache PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(lerp-icon-cache PRIVATE Qt6::Core Qt6::Gui)
+set_target_properties(lerp-icon-cache PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpFiles"
+)
+install(TARGETS lerp-icon-cache RUNTIME DESTINATION "qml/LerpFiles")
