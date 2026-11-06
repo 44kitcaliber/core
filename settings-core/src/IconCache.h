@@ -1,0 +1,59 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QSet>
+#include <QString>
+
+#include <QtQml/qqmlregistration.h>
+
+class QProcess;
+class QTimer;
+
+// Serves pre-rendered themed icon PNGs without loading QIcon/QtSvg in the
+// shell process; misses queue an out-of-process lerp-icon-cache batch.
+class IconCache : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(QString theme READ theme CONSTANT)
+    Q_PROPERTY(QString cacheDir READ cacheDir CONSTANT)
+
+public:
+    explicit IconCache(QObject *parent = nullptr);
+    ~IconCache() override;
+
+    Q_INVOKABLE QString url(const QString &name, int px);
+    int revision() const { return m_revision; }
+    QString theme() const { return m_theme; }
+    QString cacheDir() const;
+
+    static QString findHelper();
+
+signals:
+    void revisionChanged();
+
+private:
+    struct Request
+    {
+        QString name;
+        int px = 0;
+    };
+
+    void queue(const Request &request);
+    void flush();
+    void helperFinished();
+
+    QString m_theme;
+    QString m_helper;
+    QSet<QString> m_queued;
+    QSet<QString> m_tried;
+    QList<Request> m_queue;
+    QPointer<QProcess> m_process;
+    QTimer *m_flushTimer = nullptr;
+    int m_revision = 0;
+    bool m_warnedMissingHelper = false;
+};
