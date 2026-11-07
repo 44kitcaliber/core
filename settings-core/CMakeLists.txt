@@ -116,3 +116,147 @@ set_target_properties(lerp-icon-cache PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpFiles"
 )
 install(TARGETS lerp-icon-cache RUNTIME DESTINATION "qml/LerpFiles")
+
+qt_add_qml_module(lerpplugins
+    URI LerpPlugins
+    VERSION 1.0
+    SOURCES
+        src/PluginScanner.cpp
+        src/PluginScanner.h
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpPlugins"
+)
+target_include_directories(lerpplugins PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(lerpplugins PRIVATE Qt6::Core Qt6::Qml)
+lerp_stage_qml_backing(lerpplugins)
+
+qt_add_qml_module(lerpsystem
+    URI LerpSystem
+    VERSION 1.0
+    SOURCES
+        src/PortalSettings.cpp
+        src/PortalSettings.h
+        src/Brightness.cpp
+        src/Brightness.h
+        src/SystemInhibitor.cpp
+        src/SystemInhibitor.h
+        src/HyprlandRequest.cpp
+        src/HyprlandRequest.h
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpSystem"
+)
+target_include_directories(lerpsystem PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(lerpsystem PRIVATE Qt6::Core Qt6::DBus Qt6::Network Qt6::Qml)
+lerp_stage_qml_backing(lerpsystem)
+
+install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/SettingsCore"
+                  "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpFiles"
+                  "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpPlugins"
+                  "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpSystem"
+        DESTINATION "."
+        COMPONENT Runtime
+        FILES_MATCHING
+            PATTERN "qmldir"
+            PATTERN "*.qmltypes"
+            PATTERN "*.qml"
+            PATTERN "*.qrc"
+            PATTERN "*.so"
+            PATTERN "*.dylib"
+            PATTERN "*.dll")
+
+if(SETTINGSCORE_BUILD_TESTS)
+    enable_testing()
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+
+    set(SETTINGSCORE_TESTS
+        tst_defaults
+        tst_migration
+        tst_overlays
+        tst_settingsfile
+        tst_store
+        tst_qmlmodule
+        tst_overlay_qml
+    )
+
+    foreach(test IN LISTS SETTINGSCORE_TESTS)
+        add_executable(${test} "tests/${test}.cpp")
+        target_link_libraries(${test} PRIVATE
+            settingscore
+            settings_core
+            Qt6::Qml
+            Qt6::Test
+        )
+        target_include_directories(${test} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_BINARY_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+        )
+        target_compile_definitions(${test} PRIVATE
+            SETTINGSCORE_SCHEMA_DIR="${SETTINGSCORE_SCHEMA_DIR}"
+            SETTINGSCORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+            SETTINGSCORE_QML_DIR="${CMAKE_CURRENT_BINARY_DIR}/qml"
+            SETTINGSCORE_FACADE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../qml/LerpCore/Settings.qml"
+            SETTINGSCORE_OVERLAY_CONSUMER="${CMAKE_CURRENT_SOURCE_DIR}/tests/overlay-consumer.qml"
+        )
+        add_test(NAME ${test} COMMAND ${test})
+        set_tests_properties(${test} PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+            TIMEOUT 30)
+    endforeach()
+
+    add_executable(tst_settings_migration tests/tst_settings_migration.cpp)
+    target_link_libraries(tst_settings_migration PRIVATE settings_core Qt6::Test)
+    target_include_directories(tst_settings_migration PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(tst_settings_migration PRIVATE
+        SETTINGSCORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME tst_settings_migration COMMAND tst_settings_migration)
+    set_tests_properties(tst_settings_migration PROPERTIES TIMEOUT 30)
+
+    add_executable(tst_pathinfo tests/tst_pathinfo.cpp)
+    target_link_libraries(tst_pathinfo PRIVATE lerpfiles Qt6::Gui Qt6::Qml Qt6::Test)
+    target_include_directories(tst_pathinfo PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_pathinfo COMMAND tst_pathinfo)
+    set_tests_properties(tst_pathinfo PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 30)
+
+    add_executable(tst_thumbnails tests/tst_thumbnails.cpp)
+    target_link_libraries(tst_thumbnails PRIVATE lerpfiles Qt6::Gui Qt6::Qml Qt6::Test)
+    target_include_directories(tst_thumbnails PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_definitions(tst_thumbnails PRIVATE
+        SETTINGSCORE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME tst_thumbnails COMMAND tst_thumbnails)
+    set_tests_properties(tst_thumbnails PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 120)
+
+    add_executable(tst_iconcache tests/tst_iconcache.cpp)
+    target_link_libraries(tst_iconcache PRIVATE lerpfiles Qt6::Gui Qt6::Qml Qt6::Test)
+    target_include_directories(tst_iconcache PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_iconcache COMMAND tst_iconcache)
+    set_tests_properties(tst_iconcache PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 60)
+
+    add_executable(tst_pluginscan tests/tst_pluginscan.cpp)
+    target_link_libraries(tst_pluginscan PRIVATE lerpplugins Qt6::Qml Qt6::Test)
+    target_include_directories(tst_pluginscan PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_pluginscan COMMAND tst_pluginscan)
+    set_tests_properties(tst_pluginscan PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 30)
+
+    add_executable(tst_desktop_files tests/tst_desktop_files.cpp)
+    target_link_libraries(tst_desktop_files PRIVATE lerpfiles Qt6::Gui Qt6::Qml Qt6::Test)
+    target_include_directories(tst_desktop_files PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_desktop_files COMMAND tst_desktop_files)
+    set_tests_properties(tst_desktop_files PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 30)
+
+    add_executable(tst_system tests/tst_system.cpp)
+    target_link_libraries(tst_system PRIVATE lerpsystem Qt6::DBus Qt6::Qml Qt6::Test)
+    target_include_directories(tst_system PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_system COMMAND tst_system)
+    set_tests_properties(tst_system PROPERTIES TIMEOUT 30)
+endif()
