@@ -1,0 +1,12 @@
+module LerpCore
+singleton Paths Paths.qml
+singleton Surfaces 1.0 Surfaces.qml
+singleton AppHelpers 1.0 AppHelpers.qml
+singleton Icons 1.0 Icons.qml
+singleton Settings Settings.qml
+singleton Variant 1.0 Variant.qml
+singleton GlassPolicy 1.0 GlassPolicy.qml
+SettingsSig 1.0 lib/SettingsSig.js
+ToneMap 1.0 lib/ToneMap.js
+Recording 1.0 lib/Recording.js
+I18n 1.0 lib/I18n.js
