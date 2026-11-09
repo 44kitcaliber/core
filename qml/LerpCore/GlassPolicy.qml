@@ -1,0 +1,151 @@
+pragma Singleton
+// Shell-wide glass policy and compositor material sync; read-only wrt Settings.
+import QtQuick
+import Quickshell.Hyprland
+import LerpSystem
+
+QtObject {
+    id: root
+
+    readonly property var defaults: Settings.defaultGlass() || {}
+    readonly property var cfg: (Settings.glass && typeof Settings.glass === "object")
+                               ? Settings.glass : defaults
+
+    // Reading generation makes this binding follow every settings reload.
+    readonly property string mode: {
+        Settings.generation;
+        return Settings.glassMode()
+    }
+    readonly property bool solid: mode === "none"
+    readonly property bool blurOn: mode !== "none" && cfg.blurEnabled !== false
+
+    function setting(key, fallback) {
+        if (cfg[key] !== undefined)
+            return cfg[key]
+        return defaults[key] !== undefined ? defaults[key] : fallback
+    }
+
+    readonly property real opacity: setting("opacity")
+    readonly property real liquid: mode === "liquid" ? setting("liquid") : 0
+    readonly property real rim: setting("rim")
+    readonly property real grain: setting("grain")
+    readonly property real blur: setting("blur")
+
+    readonly property real glassBlurPx: Math.max(4, 0.55 * blur)
+    readonly property real glassBlurAmount: blurOn ? Math.min(1, 1.4 * blur / 64) : 0
+
+    property bool shaderReady: false
+    property url shaderUrl: ""
+    property bool gaming: false
+    property bool nativeLiquidSupported: false
+
+    readonly property bool nativeLiquid: mode === "liquid" && nativeLiquidSupported && !gaming
+    readonly property bool nativeMaterial: nativeLiquidSupported && blurOn
+    // Fall back to solid panels when native compositor liquid is unavailable.
+    readonly property bool panelSolid: solid || (mode === "liquid" && (!nativeLiquidSupported || gaming))
+    readonly property bool enabled: !solid && shaderReady && !gaming
+    readonly property bool liveWindows: !solid && mode === "liquid" && cfg.liveWindows !== false
+
+    readonly property real paneFloor: 0.24
+    readonly property color shapeColor: Qt.rgba(128 / 255, 128 / 255, 128 / 255, 61 / 255)
+    readonly property string shapeColorHypr: "rgba(8080803d)"
+    function paneColor(dark, tint) {
+        if (nativeMaterial)
+            return shapeColor
+        if (dark)
+            return Qt.rgba(0.10, 0.10, 0.11, Math.max(paneFloor, tint))
+        return Qt.rgba(1, 1, 1, Math.max(paneFloor, tint * 0.55))
+    }
+
+    readonly property real windowBlur: setting("windowBlur", 40)
+    readonly property real hyprBlurAmount: nativeLiquidSupported ? windowBlur : blur
+    readonly property int hyprBlurPasses: hyprBlurAmount <= 0 ? 1 : (hyprBlurAmount < 20 ? 2 : 3)
+    readonly property int hyprBlurSize: hyprBlurAmount <= 0 ? 1
+        : Math.max(1, Math.round(hyprBlurAmount / (hyprBlurPasses === 2 ? 2.5 : 5)))
+
+    function applyHyprBlur() {
+        Hyprland.dispatch("function() hl.config({ decoration = { blur = { size = "
+            + hyprBlurSize + ", passes = " + hyprBlurPasses + " } } }) end")
+    }
+
+    readonly property real nativeBezelWidth: 26
+    readonly property real nativeThickness: Math.min(64, 24 * 1.6 * liquid)
+    readonly property real nativeDispersion: 0.078
+    readonly property real nativeSaturation: nativeLiquid ? 1.25 : 1.0
+    readonly property real nativeTint: opacity
+
+    readonly property string tintColor: typeof cfg.tintColor === "string" ? cfg.tintColor : "auto"
+    // Graphite (#17171a) and white (#f7f7f9) track dark/light mode like "auto".
+    readonly property bool neutralTint: /^#(17171a|f7f7f9)$/i.test(tintColor)
+    readonly property string nativeTintColor: (/^#[0-9a-fA-F]{6}$/.test(tintColor) && !neutralTint)
+        ? "rgba(" + tintColor.slice(1).toLowerCase() + "ff)"
+        : (nativeDark ? "rgba(17171aff)" : "rgba(f7f7f9ff)")
+    readonly property real nativeBlurPx: Math.min(100, nativeLiquid
+        ? Math.max(4, 1.4 * blur) : Math.max(2, 1.6 * blur))
+    readonly property real nativeGrain: 0.2 * grain
+    readonly property bool nativeDark: Settings.bar.darkMode === true
+
+    function detectNativeLiquid() {
+        try {
+            nativeLiquidSupported = String(HyprlandRequest.request(
+                Hyprland.requestSocketPath,
+                "getoption decoration:lerp_liquid:enabled")).indexOf("bool:") >= 0
+        } catch (e) {
+            nativeLiquidSupported = false
+        }
+    }
+
+    function applyNativeLiquid() {
+        if (!nativeLiquidSupported)
+            return
+        Hyprland.dispatch("function() hl.config({ decoration = { lerp_liquid = {"
+            + "enabled = " + (nativeMaterial ? "true" : "false")
+            + ", strength = " + (nativeLiquid ? "1" : "0")
+            + ", rim = " + Math.max(0, Math.min(2, rim))
+            + ", bezel_width = " + nativeBezelWidth
+            + ", thickness = " + nativeThickness
+            + ", dispersion = " + nativeDispersion
+            + ", blur = " + nativeBlurPx
+            + ", tint = " + nativeTint
+            + ', tint_color = "' + nativeTintColor + '"'
+            + ', shape_color = "' + shapeColorHypr + '"'
+            + ", saturation = " + nativeSaturation
+            + ", grain = " + nativeGrain
+            + ", dark = " + (nativeDark ? "true" : "false")
+            + " } } }) end")
+    }
+    onNativeLiquidChanged: root.applyNativeLiquid()
+    onHyprBlurSizeChanged: root.applyHyprBlur()
+    onHyprBlurPassesChanged: root.applyHyprBlur()
+    onNativeMaterialChanged: root.applyNativeLiquid()
+    onNativeBlurPxChanged: root.applyNativeLiquid()
+    onLiquidChanged: root.applyNativeLiquid()
+    onOpacityChanged: root.applyNativeLiquid()
+    onNativeDarkChanged: root.applyNativeLiquid()
+    onNativeTintColorChanged: root.applyNativeLiquid()
+    onNativeSaturationChanged: root.applyNativeLiquid()
+    onRimChanged: root.applyNativeLiquid()
+    onGrainChanged: root.applyNativeLiquid()
+    onBlurChanged: root.applyNativeLiquid()
+
+    function syncCompositor() {
+        root.detectNativeLiquid()
+        root.applyHyprBlur()
+        root.applyNativeLiquid()
+    }
+
+    property Connections settingsReload: Connections {
+        target: Settings
+        function onGenerationChanged() { root.applyNativeLiquid() }
+    }
+
+    Component.onCompleted: root.syncCompositor()
+
+    property Connections hyprlandReload: Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "configreloaded")
+                root.syncCompositor()
+        }
+    }
+}
