@@ -36,7 +36,7 @@ Scope {
     property var wpFavOk: ({})
     property var wpFiles: []
     readonly property var wpShown: {
-        var q = s.wpQuery.toLowerCase()
+        var q = s.wpQuery.trim().toLowerCase()
         if (q === "") return s.wpFiles
         return s.wpFiles.filter(function (row) { return row.name.toLowerCase().indexOf(q) >= 0 })
     }
