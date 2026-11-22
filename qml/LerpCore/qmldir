@@ -5,10 +5,25 @@ singleton AppHelpers 1.0 AppHelpers.qml
 singleton Icons 1.0 Icons.qml
 singleton ClipboardService 1.0 ClipboardService.qml
 singleton Settings Settings.qml
+singleton Plugins Plugins.qml
+PluginSettings 1.0 PluginSettings.qml
+PluginContext 1.0 PluginContext.qml
+PluginLoader 1.0 PluginLoader.qml
+PluginPanel 1.0 PluginPanel.qml
+PluginCommands 1.0 PluginCommands.qml
+PluginOverlay 1.0 PluginOverlay.qml
+PluginMenu 1.0 PluginMenu.qml
+PluginService 1.0 PluginService.qml
+PluginIpc 1.0 PluginIpc.qml
+PluginTheme 1.0 PluginTheme.qml
+PluginSearchProviders 1.0 PluginSearchProviders.qml
+PluginControlTiles 1.0 PluginControlTiles.qml
 singleton DesktopLayout 1.0 DesktopLayout.qml
 Idle 1.0 Idle.qml
 TitleBars 1.0 TitleBars.qml
 ShellState 1.0 ShellState.qml
+PluginControlIpc 1.0 PluginControlIpc.qml
+PluginSettingsRegistry 1.0 PluginSettingsRegistry.qml
 singleton Variant 1.0 Variant.qml
 singleton GlassPolicy 1.0 GlassPolicy.qml
 singleton BluetoothService 1.0 BluetoothService.qml
