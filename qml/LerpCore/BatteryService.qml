@@ -9,7 +9,7 @@ QtObject {
     readonly property bool present: device !== null && device !== undefined && device.isPresent !== false
     readonly property bool hasBattery: device !== null && device !== undefined && Boolean(device.isPresent)
     readonly property real percentage: hasBattery && device.percentage !== undefined ? device.percentage : 0
-    readonly property int percent: Math.round(percentage * 100)
+    readonly property int percent: Math.round(percentage <= 1.0 ? percentage * 100 : percentage)
     readonly property bool charging: hasBattery && (device.state === UPowerDeviceState.Charging
                                                     || device.state === UPowerDeviceState.FullyCharged)
     readonly property int state: device && device.state !== undefined ? device.state : UPowerDeviceState.Unknown
