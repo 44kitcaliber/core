@@ -17,7 +17,14 @@ Scope {
     readonly property string gamingScript: Paths.config("hypr-lerp/scripts/lerp-gaming.sh")
     property bool gamingApplied: false
 
-    readonly property var gameClassRe: new RegExp(gamingClassRegex, "i")
+    readonly property var gameClassRe: {
+        try {
+            return new RegExp(gamingClassRegex, "i");
+        } catch (e) {
+            console.warn("[gaming] invalid gamingClassRegex; using the default:", e);
+            return new RegExp(defaultClassRegex, "i");
+        }
+    }
 
     function setGamingMode(on) {
         Settings.patch("bar", { gamingMode: !!on });
