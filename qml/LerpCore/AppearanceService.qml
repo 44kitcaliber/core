@@ -28,9 +28,16 @@ Scope {
         var script = [
             'dark="$1"',
             'cfg="${XDG_CONFIG_HOME:-$HOME/.config}"',
+            'data="${XDG_DATA_HOME:-$HOME/.local/share}"',
+            'if [ -d "/usr/share/themes/adw-gtk3-dark" ] || [ -d "$data/themes/adw-gtk3-dark" ]; then',
+            '  if [ "$dark" = "1" ]; then theme="adw-gtk3-dark"; else theme="adw-gtk3"; fi',
+            'else',
+            '  if [ "$dark" = "1" ]; then theme="Adwaita-dark"; else theme="Adwaita"; fi',
+            'fi',
             'if [ "$dark" = "1" ]; then scheme="prefer-dark"; else scheme="prefer-light"; fi',
             'if command -v gsettings >/dev/null 2>&1; then',
             '  gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null || true',
+            '  gsettings set org.gnome.desktop.interface gtk-theme "$theme" 2>/dev/null || true',
             'fi',
             'update_ini() {',
             '  dir="$cfg/$1"; ini="$dir/settings.ini"; tmp="$ini.tmp.$$"',
@@ -48,6 +55,7 @@ Scope {
             '    printf \'[Settings]\\ngtk-application-prefer-dark-theme=%s\\n\' "$dark" > "$tmp" && mv -f "$tmp" "$ini" || rm -f "$tmp"',
             '  fi',
             '}',
+            'update_ini gtk-3.0',
             'update_ini gtk-4.0'
         ].join("\n");
         Quickshell.execDetached(["sh", "-c", script, "sh", isDark ? "1" : "0"]);
