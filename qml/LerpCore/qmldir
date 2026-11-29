@@ -21,9 +21,13 @@ PluginControlTiles 1.0 PluginControlTiles.qml
 singleton DesktopLayout 1.0 DesktopLayout.qml
 Idle 1.0 Idle.qml
 TitleBars 1.0 TitleBars.qml
+SettingsIpc 1.0 SettingsIpc.qml
+LiveStateIpc 1.0 LiveStateIpc.qml
 ShellState 1.0 ShellState.qml
 PluginControlIpc 1.0 PluginControlIpc.qml
 PluginSettingsRegistry 1.0 PluginSettingsRegistry.qml
+SurfaceIpc 1.0 SurfaceIpc.qml
+GlobalShortcuts 1.0 GlobalShortcuts.qml
 singleton Variant 1.0 Variant.qml
 singleton GlassPolicy 1.0 GlassPolicy.qml
 singleton BluetoothService 1.0 BluetoothService.qml
@@ -42,6 +46,12 @@ singleton MediaKeys 1.0 MediaKeys.qml
 singleton NotificationService 1.0 NotificationService.qml
 singleton ScreenshotService 1.0 ScreenshotService.qml
 singleton PortalBridge 1.0 PortalBridge.qml
+singleton AppearanceService 1.0 AppearanceService.qml
+singleton BrightnessService 1.0 BrightnessService.qml
+singleton GamingService 1.0 GamingService.qml
+singleton HyprConfigService 1.0 HyprConfigService.qml
+singleton WorkspaceService 1.0 WorkspaceService.qml
+singleton BatteryService 1.0 BatteryService.qml
 SettingsSig 1.0 lib/SettingsSig.js
 ToneMap 1.0 lib/ToneMap.js
 Recording 1.0 lib/Recording.js
