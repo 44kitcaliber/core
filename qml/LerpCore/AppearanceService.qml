@@ -14,7 +14,7 @@ Scope {
 
     function autoIsDark() {
         var h = new Date().getHours();
-        return h < 6 || h >= 20;
+        return h < 7 || h >= 19;
     }
 
     function setAppearance(mode) {
