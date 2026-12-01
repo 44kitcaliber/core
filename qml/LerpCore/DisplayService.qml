@@ -1,5 +1,6 @@
 pragma Singleton
 
+import QtQml
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -30,6 +31,7 @@ Scope {
         printErrors: false
         watchChanges: false
         onLoaded: service.readState()
+        onLoadFailed: service.refresh()
     }
 
     Timer {
@@ -39,10 +41,33 @@ Scope {
     }
 
     Timer {
+        id: eventReapply
+        interval: 200
+        onTriggered: {
+            if (service.pendingOut === "")
+                service.applySavedModes();
+            else
+                service.refresh();
+        }
+    }
+
+    Timer {
         id: countdown
         interval: 1000
         repeat: true
         onTriggered: service.tick()
+    }
+
+    Connections {
+        target: Hyprland
+        ignoreUnknownSignals: true
+        function onRawEvent(event) {
+            var name = event && event.name ? String(event.name) : "";
+            if (name === "configreloaded" || name === "monitoradded" || name === "monitoraddedv2")
+                eventReapply.restart();
+            else if (name === "monitorremoved" || name === "monitorremovedv2")
+                refreshSoon.restart();
+        }
     }
 
     function plainObject(value) {
@@ -134,11 +159,13 @@ Scope {
     }
 
     function emitMonitor(out, mode, pos, scale) {
-        HyprlandRequest.request(Hyprland.requestSocketPath,
+        var reply = HyprlandRequest.request(Hyprland.requestSocketPath,
             'eval hl.monitor({ output = "' + luaString(out)
             + '", mode = "' + luaString(mode)
             + '", position = "' + luaString(pos)
             + '", scale = ' + Number(scale) + ' })');
+        if (reply && reply !== "ok")
+            console.warn("DisplayService: monitor eval failed for " + out + ": " + reply);
         refreshSoon.restart();
     }
 
@@ -166,6 +193,10 @@ Scope {
 
     function reachableMonitor(out) {
         var monitor = monitorFor(out);
+        if (!monitor && (!monList || monList.length === 0)) {
+            refresh();
+            monitor = monitorFor(out);
+        }
         if (!monitor)
             console.warn("DisplayService: cannot reach output " + out);
         return monitor;
@@ -257,6 +288,32 @@ Scope {
             return;
         }
         tryGeometry(out, modeOf(monitor), geometryOf(monitor).pos, scale);
+    }
+
+    function setScale(out, scale) {
+        var monitor = reachableMonitor(out);
+        if (!monitor)
+            return;
+        if (!scaleValid(scale)) {
+            console.warn("DisplayService: rejected scale " + scale);
+            return;
+        }
+        if (pendingOut === out) {
+            tryGeometry(out, pendingMode, pendingPos, scale);
+            return;
+        }
+        var mode = modeOf(monitor);
+        var pos = geometryOf(monitor).pos;
+        emitMonitor(out, mode, pos, scale);
+        var merged = completeState();
+        var modes = Object.assign({}, merged.modes);
+        var geometry = Object.assign({}, merged.geometry);
+        modes[out] = mode;
+        geometry[out] = { pos: pos, scale: scale };
+        merged.modes = modes;
+        merged.geometry = geometry;
+        displays = merged;
+        save();
     }
 
     function completeState() {
