@@ -31,8 +31,8 @@ QtObject {
     readonly property real grain: setting("grain")
     readonly property real blur: setting("blur")
 
-    readonly property real glassBlurPx: Math.max(4, 0.55 * blur)
-    readonly property real glassBlurAmount: blurOn ? Math.min(1, 1.4 * blur / 64) : 0
+    readonly property real glassBlurPx: Math.min(100, Math.max(0, 1.4 * blur))
+    readonly property real glassBlurAmount: blurOn ? Math.min(1, glassBlurPx / 64) : 0
 
     property bool shaderReady: false
     property url shaderUrl: ""
@@ -68,9 +68,9 @@ QtObject {
             + hyprBlurSize + ", passes = " + hyprBlurPasses + " } } }) end")
     }
 
-    readonly property real nativeBezelWidth: 26
+    // Optical profile constants (bezel_width, dispersion, splay) are owned by hyprland.lua
+    // so applyNativeLiquid never clobbers compositor config tuning.
     readonly property real nativeThickness: Math.min(64, 24 * 1.6 * liquid)
-    readonly property real nativeDispersion: 0.078
     readonly property real nativeSaturation: nativeLiquid ? 1.25 : 1.0
     readonly property real nativeTint: opacity
 
@@ -80,8 +80,7 @@ QtObject {
     readonly property string nativeTintColor: (/^#[0-9a-fA-F]{6}$/.test(tintColor) && !neutralTint)
         ? "rgba(" + tintColor.slice(1).toLowerCase() + "ff)"
         : (nativeDark ? "rgba(17171aff)" : "rgba(f7f7f9ff)")
-    readonly property real nativeBlurPx: Math.min(100, nativeLiquid
-        ? Math.max(4, 1.4 * blur) : Math.max(2, 1.6 * blur))
+    readonly property real nativeBlurPx: glassBlurPx
     readonly property real nativeGrain: 0.2 * grain
     readonly property bool nativeDark: Settings.bar.darkMode === true
 
@@ -102,9 +101,7 @@ QtObject {
             + "enabled = " + (nativeMaterial ? "true" : "false")
             + ", strength = " + (nativeLiquid ? "1" : "0")
             + ", rim = " + Math.max(0, Math.min(2, rim))
-            + ", bezel_width = " + nativeBezelWidth
             + ", thickness = " + nativeThickness
-            + ", dispersion = " + nativeDispersion
             + ", blur = " + nativeBlurPx
             + ", tint = " + nativeTint
             + ', tint_color = "' + nativeTintColor + '"'
