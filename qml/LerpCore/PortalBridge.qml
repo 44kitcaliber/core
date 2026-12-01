@@ -11,16 +11,20 @@ Scope {
     readonly property string socketPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/lerp-globalshortcuts.sock"
     property var activeBindings: []
     property var portalSocket: null
+    property var requestSockets: ({})
 
     signal promptRequested(var payload)
     signal remotePromptRequested(var payload)
+    signal screenShareRequested(var payload)
+    signal appChooserRequested(var payload)
     signal promptClosed(string requestId)
 
-    function sendJson(obj) {
-        if (!portalSocket || !portalSocket.connected) return false;
+    function sendJson(obj, targetSock) {
+        var sock = targetSock || portalSocket;
+        if (!sock || !sock.connected) return false;
         try {
-            portalSocket.write(JSON.stringify(obj) + "\n");
-            portalSocket.flush();
+            sock.write(JSON.stringify(obj) + "\n");
+            sock.flush();
             return true;
         } catch (e) {
             return false;
@@ -39,21 +43,67 @@ Scope {
         sendJson({ type: "remote_result", requestId: requestId, accepted: accepted, remember: !!remember });
     }
 
-    function handleMessage(line) {
+    function sendScreenShareResult(requestId, accepted, selection, remember) {
+        var reqId = String(requestId || "");
+        var sock = requestSockets[reqId] || portalSocket;
+        if (requestSockets[reqId]) {
+            var copy = Object.assign({}, requestSockets);
+            delete copy[reqId];
+            requestSockets = copy;
+        }
+        return sendJson({
+            type: "screencast_result",
+            requestId: reqId,
+            accepted: !!accepted,
+            selection: String(selection || ""),
+            remember: !!remember
+        }, sock);
+    }
+
+    function sendAppChooserResult(requestId, accepted, appId, remember) {
+        var reqId = String(requestId || "");
+        var sock = requestSockets[reqId] || portalSocket;
+        if (requestSockets[reqId]) {
+            var copy = Object.assign({}, requestSockets);
+            delete copy[reqId];
+            requestSockets = copy;
+        }
+        return sendJson({
+            type: "appchooser_result",
+            requestId: reqId,
+            accepted: !!accepted,
+            appId: String(appId || ""),
+            remember: !!remember
+        }, sock);
+    }
+
+    function handleMessage(line, sourceSock) {
         var text = String(line || "").trim();
         if (text === "") return;
         var msg = null;
         try { msg = JSON.parse(text); } catch (e) { return; }
         if (!msg || typeof msg !== "object") return;
 
+        var reqId = msg.requestId ? String(msg.requestId) : "";
+        if (reqId !== "" && sourceSock && sourceSock !== portalSocket) {
+            var next = Object.assign({}, requestSockets);
+            next[reqId] = sourceSock;
+            requestSockets = next;
+        }
+
         if (msg.type === "sync" && Array.isArray(msg.bindings)) {
+            if (sourceSock) portalSocket = sourceSock;
             activeBindings = msg.bindings;
         } else if (msg.type === "prompt") {
             promptRequested(msg);
         } else if (msg.type === "remote_prompt") {
             remotePromptRequested(msg);
+        } else if (msg.type === "screencast_prompt") {
+            screenShareRequested(msg);
+        } else if (msg.type === "appchooser_prompt") {
+            appChooserRequested(msg);
         } else if (msg.type === "close_prompt") {
-            promptClosed(String(msg.requestId || ""));
+            promptClosed(reqId);
         }
     }
 
@@ -65,15 +115,24 @@ Scope {
             id: sock
             onConnectedChanged: {
                 if (connected) {
-                    root.portalSocket = sock;
+                    if (!root.portalSocket || !root.portalSocket.connected)
+                        root.portalSocket = sock;
                     sock.write(JSON.stringify({ type: "hello" }) + "\n");
                     sock.flush();
-                } else if (root.portalSocket === sock) {
-                    root.portalSocket = null;
+                } else {
+                    if (root.portalSocket === sock)
+                        root.portalSocket = null;
+                    var cleaned = {};
+                    var keys = Object.keys(root.requestSockets);
+                    for (var i = 0; i < keys.length; i++) {
+                        if (root.requestSockets[keys[i]] !== sock)
+                            cleaned[keys[i]] = root.requestSockets[keys[i]];
+                    }
+                    root.requestSockets = cleaned;
                 }
             }
             parser: SplitParser {
-                onRead: line => root.handleMessage(line)
+                onRead: line => root.handleMessage(line, sock)
             }
         }
     }

@@ -38,6 +38,10 @@ Scope {
         onPressed: ScreenshotService.shotStart()
     }
     GlobalShortcut {
+        appid: "lerp"; name: "force-quit"; description: "Force Quit Applications"
+        onPressed: ForceQuitService.toggleManager()
+    }
+    GlobalShortcut {
         appid: "lerp"; name: "switcher-next"; description: "Switch to the next window"
         onPressed: SwitcherService.next(1)
     }

@@ -52,6 +52,8 @@ singleton GamingService 1.0 GamingService.qml
 singleton HyprConfigService 1.0 HyprConfigService.qml
 singleton WorkspaceService 1.0 WorkspaceService.qml
 singleton BatteryService 1.0 BatteryService.qml
+singleton ForceQuitService 1.0 ForceQuitService.qml
+singleton StorageService 1.0 StorageService.qml
 SettingsSig 1.0 lib/SettingsSig.js
 ToneMap 1.0 lib/ToneMap.js
 Recording 1.0 lib/Recording.js
