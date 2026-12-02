@@ -12,6 +12,15 @@ if command -v checkupdates >/dev/null 2>&1; then
 elif command -v pacman >/dev/null 2>&1; then
     pkg_mgr="pacman"
     pkg_out=$(timeout 10 pacman -Qu 2>/dev/null || true)
+elif command -v dnf >/dev/null 2>&1; then
+    pkg_mgr="dnf"
+    pkg_out=$(timeout 15 dnf -q check-upgrade --refresh=0 2>/dev/null | awk 'NF >= 2 && $1 !~ /^(Last|Obsoleting|Security)/ { print $1, $2 }' || true)
+elif command -v apt-get >/dev/null 2>&1; then
+    pkg_mgr="apt"
+    pkg_out=$(timeout 15 apt list --upgradable 2>/dev/null | awk -F'[ /]' 'NR > 1 && NF >= 2 { print $1, $3 }' || true)
+elif command -v zypper >/dev/null 2>&1; then
+    pkg_mgr="zypper"
+    pkg_out=$(timeout 15 zypper --non-interactive list-updates 2>/dev/null | awk -F'|' 'NR > 4 && NF >= 5 { gsub(/ /, "", $3); gsub(/ /, "", $5); if ($3 != "") print $3, $5 }' || true)
 fi
 
 pkg_count=0
@@ -55,7 +64,7 @@ fi
 auto_unit=""; auto_enabled=0; systemd_ok=0
 if command -v systemctl >/dev/null 2>&1 && systemctl is-system-running >/dev/null 2>&1; then
     systemd_ok=1
-    for u in pacman-sync.timer pkgfile-update.timer pamac-cleancache.timer archlinux-keyring-wkd-sync.timer flatpak-update.timer unattended-upgrades.service; do
+    for u in pacman-sync.timer pkgfile-update.timer pamac-cleancache.timer archlinux-keyring-wkd-sync.timer dnf5-automatic.timer dnf-makecache.timer apt-daily-upgrade.timer flatpak-update.timer unattended-upgrades.service; do
         case "$(systemctl is-enabled "$u" 2>/dev/null || true)" in
             enabled|enabled-runtime|static) auto_unit="$u"; auto_enabled=1; break ;;
             disabled) [ -n "$auto_unit" ] || auto_unit="$u" ;;
