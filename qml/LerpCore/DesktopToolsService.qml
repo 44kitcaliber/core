@@ -219,12 +219,18 @@ Scope {
         onExited: nightGuard.restart()
     }
 
+    function hyprsunsetSocketPath() {
+        var sock = String(Hyprland.requestSocketPath || "");
+        if (sock === "") return "";
+        return sock.replace(/[^/]+$/, ".hyprsunset.sock");
+    }
+
     Timer {
         id: temperatureTimer
         interval: 40
         onTriggered: {
             if (root.nightOn && nightProcess.running)
-                HyprlandRequest.request(Hyprland.requestSocketPath, "hyprsunset temperature " + root.nightTemp);
+                HyprlandRequest.request(root.hyprsunsetSocketPath(), "temperature " + root.nightTemp);
         }
     }
 
