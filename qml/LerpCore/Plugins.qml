@@ -556,8 +556,11 @@ Scope {
     Process {
         command: ["sh", "-c",
             "command -v inotifywait >/dev/null 2>&1 || exit 0; " +
-            "for d in \"$1\" \"$2\"; do [ -d \"$d\" ] || continue; " +
-            "inotifywait -m -r -e close_write,moved_to,create,delete --format '%w%f' \"$d\" & done; wait",
+            "u=\"$1\"; b=\"$2\"; set --; " +
+            "[ -d \"$u\" ] && set -- \"$@\" \"$u\"; " +
+            "[ -d \"$b\" ] && set -- \"$@\" \"$b\"; " +
+            "[ \"$#\" -gt 0 ] || exit 0; " +
+            "exec inotifywait -m -r -e close_write,moved_to,create,delete --format '%w%f' \"$@\"",
             "sh", root.userDir, root.builtinDir]
         stdout: SplitParser {
             onRead: (line) => root.watchLine(line)
