@@ -541,7 +541,8 @@ Scope {
         Quickshell.execDetached(["sh", lockHelper])
     }
     function sleepMachine() {
-        Quickshell.execDetached(["sh", "-c", "sh \"$1\"; sleep 0.5; systemctl suspend", "sh", lockHelper])
+        // Wait for LerpLock to confirm the session is locked before suspending.
+        Quickshell.execDetached(["sh", "-c", 'sh "$1" --wait && systemctl suspend', "sh", lockHelper])
     }
     function logOut() {
         AppHelpers.sh('if command -v uwsm >/dev/null 2>&1 && uwsm check is-active >/dev/null 2>&1; then uwsm stop; else hyprctl dispatch "hl.dsp.exit()" || hyprctl dispatch exit; fi')
