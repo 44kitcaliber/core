@@ -40,6 +40,7 @@ singleton PrivacyService 1.0 PrivacyService.qml
 singleton DisplayService 1.0 DisplayService.qml
 singleton ToneService 1.0 ToneService.qml
 singleton SwitcherService 1.0 SwitcherService.qml
+singleton OverviewService 1.0 OverviewService.qml
 singleton WallpaperService 1.0 WallpaperService.qml
 singleton MenuService 1.0 MenuService.qml
 singleton MediaKeys 1.0 MediaKeys.qml

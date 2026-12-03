@@ -172,6 +172,22 @@
         "tpTap",
         "tpDwt",
         "tpScroll",
+        "tpClickfinger",
+        "tpTapAndDrag",
+        "tpDragLock",
+        "tpThreeFingerDrag",
+        "tpDisableOnMouse",
+        "tpSwipeDistance",
+        "tpSwipeInvert",
+        "tpThreeFingerTap",
+        "tpGestureSpaces",
+        "tpGestureMissionControl",
+        "tpGestureAppExpose",
+        "tpGestureSwitcher",
+        "tpGestureVolume",
+        "tpGestureAppsGrid",
+        "tpGestureShowDesktop",
+        "tpGestureNotifications",
         "recordDir",
         "recordAllOutputs",
         "centerNewWindows"
@@ -302,6 +318,62 @@
           "type": "number",
           "min": 0.2,
           "max": 2
+        },
+        "tpClickfinger": {
+          "type": "bool"
+        },
+        "tpTapAndDrag": {
+          "type": "bool"
+        },
+        "tpDragLock": {
+          "type": "number",
+          "min": 0,
+          "max": 2
+        },
+        "tpThreeFingerDrag": {
+          "type": "bool"
+        },
+        "tpDisableOnMouse": {
+          "type": "bool"
+        },
+        "tpSwipeDistance": {
+          "type": "number",
+          "min": 250,
+          "max": 1100
+        },
+        "tpSwipeInvert": {
+          "type": "bool"
+        },
+        "tpThreeFingerTap": {
+          "enum": [
+            "middle",
+            "spotlight",
+            "off"
+          ]
+        },
+        "tpGestureSpaces": {
+          "type": "bool"
+        },
+        "tpGestureMissionControl": {
+          "type": "bool"
+        },
+        "tpGestureAppExpose": {
+          "type": "bool"
+        },
+        "tpGestureSwitcher": {
+          "type": "bool"
+        },
+        "tpGestureVolume": {
+          "type": "bool"
+        },
+        "tpGestureAppsGrid": {
+          "type": "bool"
+        },
+        "tpGestureShowDesktop": {
+          "type": "bool"
+        },
+        "tpGestureNotifications": {
+          "type": "bool"
         },
         "recordAudio": {
           "type": "bool"
