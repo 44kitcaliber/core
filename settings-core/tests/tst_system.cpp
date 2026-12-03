@@ -1,4 +1,5 @@
 #include "Brightness.h"
+#include "CapsLock.h"
 #include "HyprlandRequest.h"
 #include "PortalSettings.h"
 #include "SystemInhibitor.h"
@@ -8,6 +9,7 @@
 #include <QDBusUnixFileDescriptor>
 #include <QDBusVariant>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -120,6 +122,7 @@ private slots:
     void logindInhibitorFailure();
     void hyprlandRequest();
     void hyprlandRequestMissingSocket();
+    void capsLockOffscreenAndMask();
 };
 
 void TestSystem::portalSchemeParsing()
@@ -889,6 +892,21 @@ void TestSystem::hyprlandRequestMissingSocket()
     const QString reply = request.request(QStringLiteral("/tmp/lerp-no-such-hypr-socket"),
                                           QStringLiteral("j/activewindow"));
     QVERIFY(reply.isEmpty());
+}
+
+void TestSystem::capsLockOffscreenAndMask()
+{
+    QVERIFY(!CapsLock::isCapsLocked(0u));
+    QVERIFY(!CapsLock::isCapsLocked(1u << 0));
+    QVERIFY(CapsLock::isCapsLocked(1u << 1));
+    QVERIFY(CapsLock::isCapsLocked((1u << 1) | (1u << 4)));
+    QVERIFY(!CapsLock::isCapsLocked(1u << 2));
+
+    CapsLock caps;
+    if (QGuiApplication::platformName() == QLatin1String("offscreen")) {
+        QVERIFY(!caps.isAvailable());
+        QVERIFY(!caps.isActive());
+    }
 }
 
 QTEST_MAIN(TestSystem)

@@ -129,6 +129,11 @@ target_include_directories(lerpplugins PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(lerpplugins PRIVATE Qt6::Core Qt6::Qml)
 lerp_stage_qml_backing(lerpplugins)
 
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
+endif()
+
 qt_add_qml_module(lerpsystem
     URI LerpSystem
     VERSION 1.0
@@ -137,6 +142,8 @@ qt_add_qml_module(lerpsystem
         src/PortalSettings.h
         src/Brightness.cpp
         src/Brightness.h
+        src/CapsLock.cpp
+        src/CapsLock.h
         src/SystemInhibitor.cpp
         src/SystemInhibitor.h
         src/HyprlandRequest.cpp
@@ -144,7 +151,11 @@ qt_add_qml_module(lerpsystem
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpSystem"
 )
 target_include_directories(lerpsystem PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(lerpsystem PRIVATE Qt6::Core Qt6::DBus Qt6::Network Qt6::Qml)
+target_link_libraries(lerpsystem PRIVATE Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)
+if(TARGET PkgConfig::WAYLAND_CLIENT)
+    target_compile_definitions(lerpsystem PRIVATE LERP_HAVE_WAYLAND_CLIENT=1)
+    target_link_libraries(lerpsystem PRIVATE PkgConfig::WAYLAND_CLIENT)
+endif()
 lerp_stage_qml_backing(lerpsystem)
 
 install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/SettingsCore"
@@ -255,8 +266,10 @@ if(SETTINGSCORE_BUILD_TESTS)
         TIMEOUT 30)
 
     add_executable(tst_system tests/tst_system.cpp)
-    target_link_libraries(tst_system PRIVATE lerpsystem Qt6::DBus Qt6::Qml Qt6::Test)
+    target_link_libraries(tst_system PRIVATE lerpsystem Qt6::Gui Qt6::DBus Qt6::Qml Qt6::Test)
     target_include_directories(tst_system PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_test(NAME tst_system COMMAND tst_system)
-    set_tests_properties(tst_system PROPERTIES TIMEOUT 30)
+    set_tests_properties(tst_system PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 30)
 endif()
