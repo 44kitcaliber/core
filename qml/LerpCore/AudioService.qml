@@ -46,7 +46,7 @@ QtObject {
         objects: root.micSource ? [root.micSource] : []
     }
     property PwObjectTracker nodeTracker: PwObjectTracker {
-        objects: Pipewire.nodes ? Pipewire.nodes.values : []
+        objects: root.audioNodes()
     }
 
     onAppAudioStreamsChanged: syncAppKeys()
@@ -125,6 +125,16 @@ QtObject {
 
     function nodeList() {
         return Pipewire.nodes && Pipewire.nodes.values ? Pipewire.nodes.values : [];
+    }
+
+    function audioNodes() {
+        var nodes = nodeList();
+        var result = [];
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i] && nodes[i].audio)
+                result.push(nodes[i]);
+        }
+        return result;
     }
 
     function isSinkNode(node) {

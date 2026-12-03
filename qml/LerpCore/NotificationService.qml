@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import LerpFiles
 
 Scope {
     id: s
@@ -296,13 +297,7 @@ Scope {
                 time: r.time
             });
         }
-        var json = JSON.stringify(out);
-        Quickshell.execDetached([
-            "sh", "-c",
-            "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/lerp\"; mkdir -p \"$d\" && printf '%s' \"$1\" > \"$d/lock-notifs.json.tmp\" && mv -f \"$d/lock-notifs.json.tmp\" \"$d/lock-notifs.json\"",
-            "_",
-            json
-        ]);
+        AtomicFile.write(Paths.cache("lerp/lock-notifs.json"), JSON.stringify(out));
     }
 
     function toastRemove(id) {

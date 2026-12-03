@@ -1,13 +1,14 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 Scope {
     id: s
     property bool enabled: true
     property bool available: false
-    property bool toolMissing: false // stop polling after exit 127
+    property bool toolMissing: false // stop probing after exit 127
     property string name: ""
     readonly property string shortLabel: {
         var n = String(name || "").toLowerCase();
@@ -19,21 +20,34 @@ Scope {
         return n.replace(/^keyboard-/, "").slice(0, 2).toUpperCase();
     }
 
-    function refresh() { if (!s.toolMissing && !probe.running) probe.running = true; }
+    function refresh() { if (s.enabled && !s.toolMissing && !probe.running) probe.running = true; }
     function toggle() {
         if (!available) return;
         Quickshell.execDetached(["fcitx5-remote", "-t"]);
         refreshTimer.restart();
     }
 
+    // One late startup probe catches fcitx5 when it finishes starting after the shell.
     Timer {
-        interval: 4000
-        repeat: true
-        running: s.enabled && !s.toolMissing
-        triggeredOnStart: true
+        id: lateBootProbe
+        interval: 3000
+        running: s.enabled && !s.available && !s.toolMissing
         onTriggered: s.refresh()
     }
     Timer { id: refreshTimer; interval: 250; onTriggered: s.refresh() }
+
+    Connections {
+        target: Hyprland
+        ignoreUnknownSignals: true
+        function onRawEvent(event) {
+            if (!event || !s.enabled || s.toolMissing) return;
+            var ev = String(event.name || "");
+            if (ev === "configreloaded" || (s.available && (ev === "activewindow" || ev === "activewindowv2" || ev === "activelayout")))
+                refreshTimer.restart();
+        }
+    }
+
+    Component.onCompleted: s.refresh()
 
     Process {
         id: probe

@@ -249,14 +249,6 @@ Scope {
     }
 
     Timer {
-        id: poll
-        interval: 1600
-        repeat: true
-        running: service.enabled && service.layouts.length > 1
-        onTriggered: service.refresh()
-    }
-
-    Timer {
         id: reconcile
         interval: 120
         onTriggered: service.refresh()
