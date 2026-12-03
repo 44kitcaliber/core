@@ -25,6 +25,7 @@ private slots:
     void rendersExactPixelSizeAndWritesMetadata();
     void freshTracksIconAndThemeIndexMtimes();
     void missingIconLeavesNoCacheEntry();
+    void resolvesDarkAndLightThemeVariants();
 
 private:
     QString makeTheme(const QString &name, const QString &icon);
@@ -162,6 +163,30 @@ void TestIconCache::missingIconLeavesNoCacheEntry()
         !ThemeIconCache::render(QStringLiteral("LerpTest"), QStringLiteral("not-there"), 32, png, meta, &error, &index));
     QVERIFY(!QFileInfo::exists(png));
     QVERIFY(!QFileInfo::exists(meta));
+}
+
+void TestIconCache::resolvesDarkAndLightThemeVariants()
+{
+    QVERIFY(!makeTheme(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("MacOS-Like-Light"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("Breeze"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("Breeze-dark"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("SoloPack"), QStringLiteral("folder")).isEmpty());
+
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("MacOS-Like-Dark"), false),
+             QStringLiteral("MacOS-Like-Light"));
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("MacOS-Like-Light"), true),
+             QStringLiteral("MacOS-Like-Dark"));
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("MacOS-Like-Dark"), true),
+             QStringLiteral("MacOS-Like-Dark"));
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("Breeze-dark"), false),
+             QStringLiteral("Breeze"));
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("Breeze"), true),
+             QStringLiteral("Breeze-dark"));
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("SoloPack"), false),
+             QStringLiteral("SoloPack"));
+    QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("SoloPack"), true),
+             QStringLiteral("SoloPack"));
 }
 
 QTEST_MAIN(TestIconCache)

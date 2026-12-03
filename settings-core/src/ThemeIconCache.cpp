@@ -115,6 +115,49 @@ QStringList ThemeIconCache::themeSearchPaths()
     return paths;
 }
 
+bool ThemeIconCache::themeExists(const QString &theme)
+{
+    if (theme.isEmpty())
+        return false;
+    for (const QString &root : themeSearchPaths()) {
+        if (QFileInfo::exists(root + QLatin1Char('/') + theme + QStringLiteral("/index.theme")))
+            return true;
+    }
+    return false;
+}
+
+QString ThemeIconCache::resolveVariant(const QString &theme, bool dark)
+{
+    const QString trimmed = theme.trimmed();
+    if (trimmed.isEmpty() || trimmed.compare(QLatin1String("hicolor"), Qt::CaseInsensitive) == 0)
+        return trimmed;
+
+    QString base = trimmed;
+    for (const QLatin1String suffix : {QLatin1String("-Dark"), QLatin1String("-dark"),
+                                       QLatin1String("-Light"), QLatin1String("-light")}) {
+        if (base.endsWith(suffix) && base.size() > suffix.size()) {
+            base.chop(suffix.size());
+            break;
+        }
+    }
+
+    QStringList candidates;
+    if (dark) {
+        candidates << (base + QStringLiteral("-Dark"))
+                   << (base + QStringLiteral("-dark"));
+    } else {
+        candidates << (base + QStringLiteral("-Light"))
+                   << (base + QStringLiteral("-light"))
+                   << base;
+    }
+
+    for (const QString &candidate : std::as_const(candidates)) {
+        if (themeExists(candidate))
+            return candidate;
+    }
+    return trimmed;
+}
+
 QString ThemeIconCache::cacheRoot()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/lerp/icons");

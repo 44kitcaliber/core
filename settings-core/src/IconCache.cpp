@@ -3,6 +3,7 @@
 #include "ThemeIconCache.h"
 
 #include <QFileInfo>
+#include <QIcon>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringList>
@@ -43,6 +44,37 @@ IconCache::~IconCache()
 QString IconCache::cacheDir() const
 {
     return ThemeIconCache::themeDir(m_theme);
+}
+
+void IconCache::setTheme(const QString &theme)
+{
+    const QString next = theme.trimmed();
+    if (next.isEmpty() || next == m_theme)
+        return;
+
+    if (m_process) {
+        m_process->disconnect(this);
+        m_process->kill();
+        m_process->deleteLater();
+        m_process = nullptr;
+    }
+    m_flushTimer->stop();
+    m_queued.clear();
+    m_tried.clear();
+    m_queue.clear();
+
+    m_theme = next;
+    QIcon::setThemeName(m_theme);
+    ++m_revision;
+    emit themeChanged();
+    emit revisionChanged();
+}
+
+QString IconCache::setThemeForDark(bool dark)
+{
+    const QString resolved = ThemeIconCache::resolveVariant(m_theme, dark);
+    setTheme(resolved);
+    return m_theme;
 }
 
 QString IconCache::url(const QString &name, int px)

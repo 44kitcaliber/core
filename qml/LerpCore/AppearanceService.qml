@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import LerpFiles
 import LerpSystem
 
 Scope {
@@ -11,6 +12,12 @@ Scope {
     readonly property bool darkMode: !(Settings.bar && Settings.bar.darkMode === false)
 
     property bool _syncedOnce: false
+    property bool _lastSyncedDark: true
+
+    onDarkModeChanged: {
+        if (_syncedOnce && darkMode !== _lastSyncedDark)
+            syncDesktopTheme(darkMode);
+    }
 
     function autoIsDark() {
         var h = new Date().getHours();
@@ -25,8 +32,11 @@ Scope {
     }
 
     function syncDesktopTheme(isDark) {
+        _lastSyncedDark = isDark;
+        var iconTheme = IconCache.setThemeForDark(isDark);
+        if (iconTheme === "hicolor") iconTheme = "";
         var script = [
-            'dark="$1"',
+            'dark="$1"; icon_theme="$2"',
             'cfg="${XDG_CONFIG_HOME:-$HOME/.config}"',
             'data="${XDG_DATA_HOME:-$HOME/.local/share}"',
             'if [ -d "/usr/share/themes/adw-gtk3-dark" ] || [ -d "$data/themes/adw-gtk3-dark" ]; then',
@@ -38,27 +48,35 @@ Scope {
             'if command -v gsettings >/dev/null 2>&1; then',
             '  gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null || true',
             '  gsettings set org.gnome.desktop.interface gtk-theme "$theme" 2>/dev/null || true',
+            '  [ -n "$icon_theme" ] && gsettings set org.gnome.desktop.interface icon-theme "$icon_theme" 2>/dev/null || true',
             'fi',
-            'update_ini() {',
-            '  dir="$cfg/$1"; ini="$dir/settings.ini"; tmp="$ini.tmp.$$"',
-            '  mkdir -p "$dir" || return 0',
+            'set_ini_key() {',
+            '  ini="$1"; sec="$2"; key="$3"; val="$4"; tmp="$ini.tmp.$$"',
+            '  mkdir -p "$(dirname "$ini")" || return 0',
             '  if [ -f "$ini" ]; then',
-            '    awk -v val="$dark" \'',
-            '      BEGIN { in_s = 0; seen_s = 0; wrote = 0 }',
-            '      /^\\[Settings\\][ \\t\\r]*$/ { in_s = 1; seen_s = 1; print; next }',
-            '      /^\\[/ { if (in_s && !wrote) { print "gtk-application-prefer-dark-theme=" val; wrote = 1 } in_s = 0; print; next }',
-            '      in_s && /^[ \\t]*gtk-application-prefer-dark-theme[ \\t]*=/ { if (!wrote) { print "gtk-application-prefer-dark-theme=" val; wrote = 1 } next }',
+            '    awk -v sec="$sec" -v key="$key" -v val="$val" \'',
+            '      BEGIN { in_s = 0; seen_s = 0; wrote = 0; hdr = "[" sec "]" }',
+            '      $0 ~ "^\\\\[" sec "\\\\][ \\t\\r]*$" { in_s = 1; seen_s = 1; print; next }',
+            '      /^\\[/ { if (in_s && !wrote) { print key "=" val; wrote = 1 } in_s = 0; print; next }',
+            '      in_s && $0 ~ "^[ \\t]*" key "[ \\t]*=" { if (!wrote) { print key "=" val; wrote = 1 } next }',
             '      { print }',
-            '      END { if (!seen_s) { print "[Settings]"; print "gtk-application-prefer-dark-theme=" val } else if (!wrote) { print "gtk-application-prefer-dark-theme=" val } }',
+            '      END { if (!seen_s) { print hdr; print key "=" val } else if (!wrote) { print key "=" val } }',
             '    \' "$ini" > "$tmp" && mv -f "$tmp" "$ini" || rm -f "$tmp"',
             '  else',
-            '    printf \'[Settings]\\ngtk-application-prefer-dark-theme=%s\\n\' "$dark" > "$tmp" && mv -f "$tmp" "$ini" || rm -f "$tmp"',
+            '    printf \'[%s]\\n%s=%s\\n\' "$sec" "$key" "$val" > "$tmp" && mv -f "$tmp" "$ini" || rm -f "$tmp"',
             '  fi',
             '}',
-            'update_ini gtk-3.0',
-            'update_ini gtk-4.0'
+            'for gtk in gtk-3.0 gtk-4.0; do',
+            '  set_ini_key "$cfg/$gtk/settings.ini" Settings gtk-application-prefer-dark-theme "$dark"',
+            '  [ -n "$icon_theme" ] && set_ini_key "$cfg/$gtk/settings.ini" Settings gtk-icon-theme-name "$icon_theme"',
+            'done',
+            'if [ -n "$icon_theme" ]; then',
+            '  for qt in qt6ct qt5ct; do',
+            '    [ -f "$cfg/$qt/$qt.conf" ] && set_ini_key "$cfg/$qt/$qt.conf" Appearance icon_theme "$icon_theme"',
+            '  done',
+            'fi'
         ].join("\n");
-        Quickshell.execDetached(["sh", "-c", script, "sh", isDark ? "1" : "0"]);
+        Quickshell.execDetached(["sh", "-c", script, "sh", isDark ? "1" : "0", iconTheme]);
     }
 
     function syncPortalScheme() {

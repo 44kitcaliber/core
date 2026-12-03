@@ -10,6 +10,8 @@ namespace ThemeIconCache {
 // Quickshell sets QIcon::themeName() from QS_ICON_THEME; standalone helpers fall back to env.
 QString currentTheme();
 QStringList themeSearchPaths();
+bool themeExists(const QString &theme);
+QString resolveVariant(const QString &theme, bool dark);
 
 // Layout: <XDG_CACHE_HOME>/lerp/icons/<theme>/<px>/<name>.{png,json}
 QString cacheRoot();

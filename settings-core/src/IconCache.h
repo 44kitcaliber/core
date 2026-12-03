@@ -19,14 +19,16 @@ class IconCache : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
-    Q_PROPERTY(QString theme READ theme CONSTANT)
-    Q_PROPERTY(QString cacheDir READ cacheDir CONSTANT)
+    Q_PROPERTY(QString theme READ theme NOTIFY themeChanged)
+    Q_PROPERTY(QString cacheDir READ cacheDir NOTIFY themeChanged)
 
 public:
     explicit IconCache(QObject *parent = nullptr);
     ~IconCache() override;
 
     Q_INVOKABLE QString url(const QString &name, int px);
+    Q_INVOKABLE void setTheme(const QString &theme);
+    Q_INVOKABLE QString setThemeForDark(bool dark);
     int revision() const { return m_revision; }
     QString theme() const { return m_theme; }
     QString cacheDir() const;
@@ -35,6 +37,7 @@ public:
 
 signals:
     void revisionChanged();
+    void themeChanged();
 
 private:
     struct Request
