@@ -42,12 +42,12 @@ Item {
             : (showSeconds ? "h:mm:ss ap" : "h:mm ap");
         const timeStr = Qt.formatDateTime(d, timeFmt);
         return showDate
-            ? I18n.locale().toString(d, "ddd d MMM") + " " + timeStr
+            ? I18n.locale().toString(d, "ddd d MMM") + "  " + timeStr
             : timeStr;
     }
 
-    implicitWidth: label.implicitWidth + 16
-    implicitHeight: 28
+    implicitWidth: Math.ceil(label.implicitWidth) + 16
+    implicitHeight: 30
 
     Accessible.role: Accessible.StaticText
     Accessible.name: clockText
@@ -60,26 +60,26 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         width: parent.width - 2
-        height: parent.height - 6
-        radius: height / 2
-        color: (root.calendarOpen || clockMa.containsMouse)
-            ? (root.barPalette && root.barPalette.hover ? root.barPalette.hover : Theme.colors.hover)
-            : "transparent"
+        height: 24
+        radius: 12
+        color: root.calendarOpen
+            ? (root.barPalette && root.barPalette.accent ? root.barPalette.accent : Theme.colors.accent)
+            : (clockMa.containsMouse
+                ? (root.barPalette && root.barPalette.hover ? root.barPalette.hover : Theme.colors.hover)
+                : "transparent")
     }
 
     Text {
         id: label
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: 0.5
         text: root.clockText
-        color: root.barPalette && root.barPalette.fg ? root.barPalette.fg : Theme.colors.text
-        font.family: Theme.fontForWeight(Font.DemiBold)
-        font.pixelSize: 14
-        font.weight: Font.DemiBold
-        font.letterSpacing: 0.1
+        color: root.calendarOpen ? "#FFFFFF" : (root.barPalette && root.barPalette.fg ? root.barPalette.fg : Theme.colors.text)
+        opacity: 1.0
+        font.family: Theme.fontForWeight(Font.Normal, root.barPalette && root.barPalette.fam ? root.barPalette.fam : Theme.fontFamily)
+        font.pixelSize: 13
+        font.weight: Font.Normal
         font.kerning: true
-        font.hintingPreference: Font.PreferNoHinting
-        renderType: Text.QtRendering
+        renderType: Text.NativeRendering
         verticalAlignment: Text.AlignVCenter
     }
 
