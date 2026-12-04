@@ -17,6 +17,7 @@ Scope {
     readonly property var appUsage: barCfg.appUsage || Object.create(null)
     readonly property string terminal: String(barCfg.terminal || "").trim() !== "" ? String(barCfg.terminal) : "kitty"
     readonly property string filesCmd: String(barCfg.filesCmd || "") || "xdg-open \"$HOME\""
+    readonly property string userName: String(Quickshell.env("USER") || "").trim()
     readonly property var activeTl: ToplevelManager.activeToplevel
     readonly property string activeAppId: activeTl && activeTl.appId ? String(activeTl.appId) : ""
 
@@ -495,21 +496,41 @@ Scope {
     }
     function msep() { return { kind: "sep" } }
     function ico(item, glyph) { item.glyph = glyph; return item }
+    function alt(item, altSpec) { item.alt = altSpec; return item }
     function hlx(expression) { Hyprland.dispatch(expression) }
 
     function menuModelFor(name) {
         if (name === "system" || name === "lerp") {
+            var logOutDisplay = s.userName !== "" ? (I18n.tr("Log Out ") + s.userName + "…") : I18n.tr("Log Out…")
+            var logOutAltLabel = s.userName !== "" ? (I18n.tr("Log Out ") + s.userName) : I18n.tr("Log Out")
             return [
-                ico(mi(I18n.tr("About This Linux"), "", function() { s.aboutRequested() }), "m_about"),
+                alt(ico(mi(I18n.tr("About This Linux"), "", function() { s.aboutRequested() }), "m_about"), {
+                    label: I18n.tr("System Information…"),
+                    run: function() { s.settingsRequested("about") }
+                }),
                 msep(),
-                ico(mi(I18n.tr("System Settings…"), "", function() { s.openSettings() }), "gear"),
+                ico(mi(I18n.tr("System Settings…"), "Super+Z", function() { s.openSettings() }), "gear"),
                 msep(),
                 ico(mi(I18n.tr("Sleep"), "", function() { s.sleepMachine() }), "moon"),
-                ico(mc(I18n.tr("Restart…"), function() { AppHelpers.sh("systemctl reboot") }), "m_restart"),
-                ico(mc(I18n.tr("Shut Down…"), function() { AppHelpers.sh("systemctl poweroff") }), "m_power"),
+                alt(ico(mc(I18n.tr("Restart…"), function() { AppHelpers.sh("systemctl reboot") }), "m_restart"), {
+                    label: I18n.tr("Restart"),
+                    confirm: false,
+                    run: function() { AppHelpers.sh("systemctl reboot") }
+                }),
+                alt(ico(mc(I18n.tr("Shut Down…"), function() { AppHelpers.sh("systemctl poweroff") }), "m_power"), {
+                    label: I18n.tr("Shut Down"),
+                    confirm: false,
+                    run: function() { AppHelpers.sh("systemctl poweroff") }
+                }),
                 msep(),
-                ico(mi(I18n.tr("Lock Screen"), "", function() { s.lockScreen() }), "m_lock"),
-                ico(mc(I18n.tr("Log Out…"), function() { s.logOut() }), "m_logout")
+                ico(mi(I18n.tr("Lock Screen"), "Super+L", function() { s.lockScreen() }), "m_lock"),
+                alt(ico(Object.assign(mc(I18n.tr("Log Out…"), function() { s.logOut() }), { displayLabel: logOutDisplay, shortcut: "" }), "m_logout"), {
+                    label: logOutAltLabel,
+                    displayLabel: logOutAltLabel,
+                    shortcut: "",
+                    confirm: false,
+                    run: function() { s.logOut() }
+                })
             ]
         }
         if (name !== "app") return []
@@ -519,7 +540,7 @@ Scope {
                 mi(I18n.tr("New Terminal"), "", function() { AppHelpers.sh(s.terminal) }),
                 mi(I18n.tr("Open Home Folder"), "", function() { AppHelpers.sh(s.filesCmd) }),
                 msep(),
-                mi(I18n.tr("Search…"), "", function() { s.spotlightSearchRequested() })
+                mi(I18n.tr("Search…"), "Super+Space", function() { s.spotlightSearchRequested() })
             ]
         }
 
@@ -532,8 +553,13 @@ Scope {
             }),
             mi(I18n.tr("Show Hidden Windows"), "", function() { hlx('hl.dsp.workspace.toggle_special("hidden")') }),
             msep(),
-            mi(I18n.tr("Quit ") + focused, "Ctrl+Q", function() { s.quitActive() }),
-            mc(I18n.tr("Force Quit ") + focused, function() { s.forceQuitActive(s.activeWin) })
+            alt(mi(I18n.tr("Quit ") + focused, "Super+Q", function() { s.quitActive() }), {
+                label: I18n.tr("Force Quit ") + focused,
+                shortcut: "Super+Alt+Esc",
+                confirm: false,
+                run: function() { s.forceQuitActive(s.activeWin) }
+            }),
+            Object.assign(mc(I18n.tr("Force Quit ") + focused, function() { s.forceQuitActive(s.activeWin) }), { shortcut: "Super+Alt+Esc" })
         ]
     }
 
