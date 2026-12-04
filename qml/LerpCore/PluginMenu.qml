@@ -38,6 +38,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: win.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    mask: Region { item: win.visible ? menuCard : null }
+
     function call(method, arg) { return Plugins.surfaceCall(win, loader.item, method, arg); }
 
     function refreshRows() {
@@ -136,9 +138,22 @@ PanelWindow {
         }
     }
 
-    MouseArea {
-        anchors.fill: parent
-        onClicked: win.close()
+    PanelWindow {
+        screen: win.screen
+        anchors { left: true; right: true; top: true; bottom: true }
+        color: "transparent"
+        visible: win.visible
+        exclusionMode: ExclusionMode.Ignore
+        exclusiveZone: 0
+        WlrLayershell.namespace: "lerp-plugin-dismiss"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: win.close()
+        }
     }
 
     MouseArea {

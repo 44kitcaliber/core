@@ -38,6 +38,23 @@ QtObject {
     property url shaderUrl: ""
     property bool gaming: false
     property bool nativeLiquidSupported: false
+    property int _detectGen: 0
+    readonly property var _probeCache: ({ blurMask: -1 })
+
+    function resolveBlurMask() {
+        if (!nativeLiquidSupported)
+            return false
+        if (_probeCache.blurMask < 0) {
+            try {
+                _probeCache.blurMask = String(HyprlandRequest.request(
+                    Hyprland.requestSocketPath,
+                    "lerp-liquid-stats")).indexOf("blur_mask=1") >= 0 ? 1 : 0
+            } catch (e) {
+                _probeCache.blurMask = 0
+            }
+        }
+        return _probeCache.blurMask === 1
+    }
 
     readonly property bool nativeLiquid: mode === "liquid" && nativeLiquidSupported && !gaming
     readonly property bool nativeMaterial: nativeLiquidSupported && blurOn
@@ -85,6 +102,7 @@ QtObject {
     readonly property bool nativeDark: Settings.bar.darkMode === true
 
     function detectNativeLiquid() {
+        _probeCache.blurMask = -1
         try {
             nativeLiquidSupported = String(HyprlandRequest.request(
                 Hyprland.requestSocketPath,
@@ -92,6 +110,7 @@ QtObject {
         } catch (e) {
             nativeLiquidSupported = false
         }
+        _detectGen++
     }
 
     function applyNativeLiquid() {
