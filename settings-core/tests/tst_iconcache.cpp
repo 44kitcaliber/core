@@ -203,6 +203,8 @@ void TestIconCache::resolvesIconStyleVariants()
     QVERIFY(!makeTheme(QStringLiteral("SoloPack"), QStringLiteral("folder")).isEmpty());
 
     QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("default"), true),
+             QStringLiteral("MacOS-Like-Dark"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("default"), false),
              QStringLiteral("MacOS-Like-Light"));
     QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Light"), QStringLiteral("dark"), false),
              QStringLiteral("MacOS-Like-Dark"));
@@ -215,6 +217,8 @@ void TestIconCache::resolvesIconStyleVariants()
     QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Dark"), QStringLiteral("tinted"), false),
              QStringLiteral("MacOS-Like-Clear-Light"));
     QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Dark"), QStringLiteral("default"), true),
+             QStringLiteral("MacOS-Like-Dark"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Dark"), QStringLiteral("default"), false),
              QStringLiteral("MacOS-Like-Light"));
     QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Light"), QStringLiteral("dark"), false),
              QStringLiteral("MacOS-Like-Dark"));

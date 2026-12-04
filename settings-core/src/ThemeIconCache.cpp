@@ -186,8 +186,6 @@ QString ThemeIconCache::resolveStyle(const QString &theme, const QString &style,
     }
     if (mode == QLatin1String("dark"))
         return resolveVariant(trimmed, true);
-    if (mode == QLatin1String("default"))
-        return resolveVariant(trimmed, false);
     return resolveVariant(trimmed, dark);
 }
 
