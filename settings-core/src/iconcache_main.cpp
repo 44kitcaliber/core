@@ -1,7 +1,9 @@
-// Out-of-process themed-icon PNG renderer invoked by LerpFiles.IconCache.
+// Out-of-process themed-icon PNG renderer and Clear theme builder invoked by LerpFiles.IconCache.
 
+#include "ClearIconBuilder.h"
 #include "ThemeIconCache.h"
 
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QList>
@@ -20,7 +22,10 @@ struct Job
 
 int usage()
 {
-    std::fprintf(stderr, "usage: lerp-icon-cache --theme NAME --icon NAME --px N [--icon NAME --px N ...]\n");
+    std::fprintf(stderr,
+                 "usage:\n"
+                 "  lerp-icon-cache --theme NAME --icon NAME --px N [--icon NAME --px N ...]\n"
+                 "  lerp-icon-cache --build-clear|--sync-clear|--ensure-clear [--source DIR] [--dest DIR] [--base-name NAME] [--no-apps] [--jobs N]\n");
     return 2;
 }
 
@@ -31,7 +36,7 @@ int main(int argc, char **argv)
     // Render through Qt's offscreen plugin so no display connection is needed.
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "offscreen");
-    qputenv("QT_LOGGING_RULES", "qt.qpa.*=false");
+    qputenv("QT_LOGGING_RULES", "qt.qpa.*=false;qt.svg*=false");
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("lerp-icon-cache"));
@@ -40,6 +45,10 @@ int main(int argc, char **argv)
     QList<Job> jobs;
     QString pendingIcon;
     int pendingPx = 0;
+
+    enum class ClearMode { None, Build, Sync, Ensure };
+    ClearMode clearMode = ClearMode::None;
+    ClearIconBuilder::Options clearOpts;
 
     const QStringList args = QCoreApplication::arguments();
     for (int i = 1; i < args.size(); ++i) {
@@ -56,6 +65,25 @@ int main(int argc, char **argv)
             pendingPx = args.at(++i).toInt(&ok);
             if (!ok || pendingPx <= 0)
                 return usage();
+        } else if (arg == QLatin1String("--build-clear")) {
+            clearMode = ClearMode::Build;
+        } else if (arg == QLatin1String("--sync-clear")) {
+            clearMode = ClearMode::Sync;
+        } else if (arg == QLatin1String("--ensure-clear")) {
+            clearMode = ClearMode::Ensure;
+        } else if (arg == QLatin1String("--source") && i + 1 < args.size()) {
+            clearOpts.sourceDir = args.at(++i);
+        } else if (arg == QLatin1String("--dest") && i + 1 < args.size()) {
+            clearOpts.destDir = args.at(++i);
+        } else if (arg == QLatin1String("--base-name") && i + 1 < args.size()) {
+            clearOpts.baseName = args.at(++i);
+        } else if (arg == QLatin1String("--no-apps")) {
+            clearOpts.includeApps = false;
+        } else if (arg == QLatin1String("--jobs") && i + 1 < args.size()) {
+            bool ok = false;
+            clearOpts.jobs = args.at(++i).toInt(&ok);
+            if (!ok || clearOpts.jobs < 0)
+                return usage();
         } else if (arg == QLatin1String("-h") || arg == QLatin1String("--help")) {
             usage();
             return 0;
@@ -63,6 +91,34 @@ int main(int argc, char **argv)
             return usage();
         }
     }
+
+    if (clearMode != ClearMode::None) {
+        QElapsedTimer timer;
+        timer.start();
+        const bool quiet = (clearMode != ClearMode::Build);
+        ClearIconBuilder::Result r;
+        if (clearMode == ClearMode::Build)
+            r = ClearIconBuilder::buildAll(clearOpts);
+        else if (clearMode == ClearMode::Sync)
+            r = ClearIconBuilder::syncInstalledApps(clearOpts);
+        else
+            r = ClearIconBuilder::ensureThemes(clearOpts);
+
+        if (!r.ok) {
+            if (!quiet)
+                std::fprintf(stderr, "lerp-icon-cache: %s\n", qPrintable(r.error));
+            return clearMode == ClearMode::Build ? 1 : 0;
+        }
+        if (clearMode == ClearMode::Build) {
+            std::printf("built %d clear icons (%d failed, %d symlinks) in %.2fs\n",
+                        r.rendered, r.failed, r.symlinks, timer.elapsed() / 1000.0);
+        } else if (r.rendered > 0) {
+            std::printf("synced %d icons\n", r.rendered);
+        }
+        std::fflush(stdout);
+        return 0;
+    }
+
     if (!pendingIcon.isEmpty())
         jobs << Job{pendingIcon, pendingPx};
     if (theme.isEmpty() || jobs.isEmpty())

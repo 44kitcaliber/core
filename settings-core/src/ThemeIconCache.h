@@ -12,6 +12,7 @@ QString currentTheme();
 QStringList themeSearchPaths();
 bool themeExists(const QString &theme);
 QString resolveVariant(const QString &theme, bool dark);
+QString resolveStyle(const QString &theme, const QString &style, bool dark);
 
 // Layout: <XDG_CACHE_HOME>/lerp/icons/<theme>/<px>/<name>.{png,json}
 QString cacheRoot();

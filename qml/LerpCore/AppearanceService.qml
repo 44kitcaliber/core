@@ -10,12 +10,19 @@ Scope {
 
     readonly property string appearanceMode: (Settings.bar && Settings.bar.appearanceMode) ? String(Settings.bar.appearanceMode) : "dark"
     readonly property bool darkMode: !(Settings.bar && Settings.bar.darkMode === false)
+    readonly property string iconStyle: (Settings.appearance && Settings.appearance.iconStyle) ? String(Settings.appearance.iconStyle) : "default"
 
     property bool _syncedOnce: false
     property bool _lastSyncedDark: true
+    property string _lastSyncedIconStyle: ""
 
     onDarkModeChanged: {
         if (_syncedOnce && darkMode !== _lastSyncedDark)
+            syncDesktopTheme(darkMode);
+    }
+
+    onIconStyleChanged: {
+        if (_syncedOnce && iconStyle !== _lastSyncedIconStyle)
             syncDesktopTheme(darkMode);
     }
 
@@ -31,9 +38,12 @@ Scope {
         syncDesktopTheme(dark);
     }
 
-    function syncDesktopTheme(isDark) {
+    function syncDesktopTheme(isDark, skipClearSync) {
         _lastSyncedDark = isDark;
-        var iconTheme = IconCache.setThemeForDark(isDark);
+        _lastSyncedIconStyle = iconStyle;
+        var iconTheme = typeof IconCache.setThemeForStyle === "function"
+            ? IconCache.setThemeForStyle(iconStyle, isDark)
+            : IconCache.setThemeForDark(isDark);
         if (iconTheme === "hicolor") iconTheme = "";
         var script = [
             'dark="$1"; icon_theme="$2"',
@@ -77,6 +87,17 @@ Scope {
             'fi'
         ].join("\n");
         Quickshell.execDetached(["sh", "-c", script, "sh", isDark ? "1" : "0", iconTheme]);
+        if (!skipClearSync && (iconStyle === "clear" || iconStyle === "tinted") && typeof IconCache.ensureClearThemes === "function")
+            IconCache.ensureClearThemes();
+    }
+
+    Connections {
+        target: IconCache
+        function onClearThemesSynced() {
+            root.syncDesktopTheme(root.darkMode, true);
+            if (typeof IconCache.refresh === "function")
+                IconCache.refresh();
+        }
     }
 
     function syncPortalScheme() {

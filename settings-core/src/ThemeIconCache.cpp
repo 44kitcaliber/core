@@ -96,6 +96,21 @@ bool mtimeMatches(const QJsonObject &json, const QString &pathKey, const QString
     return info.isFile() && info.lastModified().toMSecsSinceEpoch() == json.value(mtimeKey).toVariant().toLongLong();
 }
 
+QString stripThemeVariant(const QString &theme)
+{
+    QString base = theme;
+    for (const QLatin1String suffix : {QLatin1String("-Clear-Dark"), QLatin1String("-Clear-Light"),
+                                       QLatin1String("-clear-dark"), QLatin1String("-clear-light"),
+                                       QLatin1String("-Dark"), QLatin1String("-dark"),
+                                       QLatin1String("-Light"), QLatin1String("-light")}) {
+        if (base.endsWith(suffix) && base.size() > suffix.size()) {
+            base.chop(suffix.size());
+            break;
+        }
+    }
+    return base;
+}
+
 } // namespace
 
 QString ThemeIconCache::currentTheme()
@@ -132,14 +147,7 @@ QString ThemeIconCache::resolveVariant(const QString &theme, bool dark)
     if (trimmed.isEmpty() || trimmed.compare(QLatin1String("hicolor"), Qt::CaseInsensitive) == 0)
         return trimmed;
 
-    QString base = trimmed;
-    for (const QLatin1String suffix : {QLatin1String("-Dark"), QLatin1String("-dark"),
-                                       QLatin1String("-Light"), QLatin1String("-light")}) {
-        if (base.endsWith(suffix) && base.size() > suffix.size()) {
-            base.chop(suffix.size());
-            break;
-        }
-    }
+    const QString base = stripThemeVariant(trimmed);
 
     QStringList candidates;
     if (dark) {
@@ -156,6 +164,31 @@ QString ThemeIconCache::resolveVariant(const QString &theme, bool dark)
             return candidate;
     }
     return trimmed;
+}
+
+QString ThemeIconCache::resolveStyle(const QString &theme, const QString &style, bool dark)
+{
+    const QString trimmed = theme.trimmed();
+    if (trimmed.isEmpty() || trimmed.compare(QLatin1String("hicolor"), Qt::CaseInsensitive) == 0)
+        return trimmed;
+
+    const QString mode = style.trimmed().toLower();
+    if (mode == QLatin1String("clear") || mode == QLatin1String("tinted")) {
+        const QString base = stripThemeVariant(trimmed);
+        const QStringList candidates = dark
+            ? QStringList{base + QStringLiteral("-Clear-Dark"), base + QStringLiteral("-clear-dark")}
+            : QStringList{base + QStringLiteral("-Clear-Light"), base + QStringLiteral("-clear-light")};
+        for (const QString &candidate : candidates) {
+            if (themeExists(candidate))
+                return candidate;
+        }
+        return resolveVariant(trimmed, dark);
+    }
+    if (mode == QLatin1String("dark"))
+        return resolveVariant(trimmed, true);
+    if (mode == QLatin1String("default"))
+        return resolveVariant(trimmed, false);
+    return resolveVariant(trimmed, dark);
 }
 
 QString ThemeIconCache::cacheRoot()

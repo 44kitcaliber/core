@@ -29,6 +29,9 @@ public:
     Q_INVOKABLE QString url(const QString &name, int px);
     Q_INVOKABLE void setTheme(const QString &theme);
     Q_INVOKABLE QString setThemeForDark(bool dark);
+    Q_INVOKABLE QString setThemeForStyle(const QString &style, bool dark);
+    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void ensureClearThemes();
     int revision() const { return m_revision; }
     QString theme() const { return m_theme; }
     QString cacheDir() const;
@@ -38,6 +41,7 @@ public:
 signals:
     void revisionChanged();
     void themeChanged();
+    void clearThemesSynced();
 
 private:
     struct Request
@@ -56,6 +60,7 @@ private:
     QSet<QString> m_tried;
     QList<Request> m_queue;
     QPointer<QProcess> m_process;
+    QPointer<QProcess> m_clearProcess;
     QTimer *m_flushTimer = nullptr;
     int m_revision = 0;
     bool m_warnedMissingHelper = false;

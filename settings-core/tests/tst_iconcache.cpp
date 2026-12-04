@@ -1,3 +1,4 @@
+#include "ClearIconBuilder.h"
 #include "ThemeIconCache.h"
 
 #include <QDir>
@@ -5,7 +6,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QImage>
 #include <QImageReader>
+#include <QPainter>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -26,6 +29,8 @@ private slots:
     void freshTracksIconAndThemeIndexMtimes();
     void missingIconLeavesNoCacheEntry();
     void resolvesDarkAndLightThemeVariants();
+    void resolvesIconStyleVariants();
+    void buildsNativeClearAppIconsOnly();
 
 private:
     QString makeTheme(const QString &name, const QString &icon);
@@ -187,6 +192,105 @@ void TestIconCache::resolvesDarkAndLightThemeVariants()
              QStringLiteral("SoloPack"));
     QCOMPARE(ThemeIconCache::resolveVariant(QStringLiteral("SoloPack"), true),
              QStringLiteral("SoloPack"));
+}
+
+void TestIconCache::resolvesIconStyleVariants()
+{
+    QVERIFY(!makeTheme(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("MacOS-Like-Light"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("MacOS-Like-Clear-Dark"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("MacOS-Like-Clear-Light"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("SoloPack"), QStringLiteral("folder")).isEmpty());
+
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("default"), true),
+             QStringLiteral("MacOS-Like-Light"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Light"), QStringLiteral("dark"), false),
+             QStringLiteral("MacOS-Like-Dark"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("clear"), true),
+             QStringLiteral("MacOS-Like-Clear-Dark"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Dark"), QStringLiteral("clear"), false),
+             QStringLiteral("MacOS-Like-Clear-Light"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Light"), QStringLiteral("tinted"), true),
+             QStringLiteral("MacOS-Like-Clear-Dark"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Dark"), QStringLiteral("tinted"), false),
+             QStringLiteral("MacOS-Like-Clear-Light"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Dark"), QStringLiteral("default"), true),
+             QStringLiteral("MacOS-Like-Light"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("MacOS-Like-Clear-Light"), QStringLiteral("dark"), false),
+             QStringLiteral("MacOS-Like-Dark"));
+    QCOMPARE(ThemeIconCache::resolveStyle(QStringLiteral("SoloPack"), QStringLiteral("clear"), true),
+             QStringLiteral("SoloPack"));
+}
+
+void TestIconCache::buildsNativeClearAppIconsOnly()
+{
+    const QString base = m_root + QStringLiteral("/MockPack-Light");
+    const QString appsSvg = base + QStringLiteral("/apps/scalable");
+    const QString appsPng = base + QStringLiteral("/apps/256");
+    QVERIFY(QDir().mkpath(appsSvg));
+    QVERIFY(QDir().mkpath(appsPng));
+
+    QFile svg(appsSvg + QStringLiteral("/demo-app.svg"));
+    QVERIFY(svg.open(QIODevice::WriteOnly | QIODevice::Text));
+    svg.write("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'>"
+              "<rect x='4' y='4' width='56' height='56' rx='13' fill='#0a84ff'/>"
+              "<circle cx='32' cy='32' r='14' fill='#ffffff'/></svg>\n");
+    svg.close();
+
+    QVERIFY(QFile::link(QStringLiteral("demo-app.svg"), appsSvg + QStringLiteral("/demo-alias.svg")));
+
+    QFile folderSvg(appsSvg + QStringLiteral("/folder-custom.svg"));
+    QVERIFY(folderSvg.open(QIODevice::WriteOnly | QIODevice::Text));
+    folderSvg.write("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'>"
+                    "<rect x='4' y='4' width='56' height='56' fill='#0a84ff'/></svg>\n");
+    folderSvg.close();
+
+    QImage flat(192, 192, QImage::Format_ARGB32);
+    flat.fill(Qt::transparent);
+    {
+        QPainter p(&flat);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(214, 118, 88));
+        p.drawRoundedRect(16, 16, 160, 160, 36, 36);
+        p.setBrush(Qt::white);
+        p.drawRect(68, 68, 56, 56);
+    }
+    QVERIFY(flat.save(appsPng + QStringLiteral("/flat-app.png"), "PNG"));
+
+    const QString outDir = m_home.filePath(QStringLiteral("clear-out"));
+    ClearIconBuilder::Options opts;
+    opts.sourceDir = base;
+    opts.destDir = outDir;
+    opts.baseName = QStringLiteral("MockPack");
+    opts.includeApps = false;
+
+    const ClearIconBuilder::Result r = ClearIconBuilder::ensureThemes(opts);
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QCOMPARE(r.rendered, 2);
+    QCOMPARE(r.failed, 0);
+    QCOMPARE(r.symlinks, 1);
+
+    const QString lightDemo = outDir + QStringLiteral("/MockPack-Clear-Light/apps/192/demo-app.png");
+    const QString darkDemo = outDir + QStringLiteral("/MockPack-Clear-Dark/apps/192/demo-app.png");
+    const QString lightFlat = outDir + QStringLiteral("/MockPack-Clear-Light/apps/192/flat-app.png");
+    const QString darkAlias = outDir + QStringLiteral("/MockPack-Clear-Dark/apps/192/demo-alias.png");
+
+    QVERIFY(QFileInfo::exists(lightDemo));
+    QVERIFY(QFileInfo::exists(darkDemo));
+    QVERIFY(QFileInfo::exists(lightFlat));
+    QVERIFY(QFileInfo(darkAlias).isSymLink());
+    QVERIFY(!QFileInfo::exists(outDir + QStringLiteral("/MockPack-Clear-Light/apps/192/folder-custom.png")));
+    QVERIFY(!QFileInfo::exists(outDir + QStringLiteral("/MockPack-Clear-Light/places")));
+
+    QImage ld(lightDemo);
+    QImage dd(darkDemo);
+    QCOMPARE(ld.size(), QSize(192, 192));
+    QCOMPARE(dd.size(), QSize(192, 192));
+    // Plate center should stay translucent while foreground glyph center is bright and opaque.
+    QVERIFY(qAlpha(ld.pixel(32, 32)) > 10 && qAlpha(ld.pixel(32, 32)) < 110);
+    QVERIFY(qAlpha(ld.pixel(96, 86)) > 170);
+    QVERIFY(qAlpha(dd.pixel(96, 86)) > 170);
 }
 
 QTEST_MAIN(TestIconCache)

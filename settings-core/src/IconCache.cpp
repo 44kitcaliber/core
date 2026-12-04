@@ -39,6 +39,11 @@ IconCache::~IconCache()
         m_process->kill();
         m_process->waitForFinished(1000);
     }
+    if (m_clearProcess) {
+        m_clearProcess->disconnect(this);
+        m_clearProcess->kill();
+        m_clearProcess->waitForFinished(1000);
+    }
 }
 
 QString IconCache::cacheDir() const
@@ -75,6 +80,55 @@ QString IconCache::setThemeForDark(bool dark)
     const QString resolved = ThemeIconCache::resolveVariant(m_theme, dark);
     setTheme(resolved);
     return m_theme;
+}
+
+QString IconCache::setThemeForStyle(const QString &style, bool dark)
+{
+    const QString resolved = ThemeIconCache::resolveStyle(m_theme, style, dark);
+    setTheme(resolved);
+    return m_theme;
+}
+
+void IconCache::refresh()
+{
+    if (m_process) {
+        m_process->disconnect(this);
+        m_process->kill();
+        m_process->deleteLater();
+        m_process = nullptr;
+    }
+    m_flushTimer->stop();
+    m_queued.clear();
+    m_tried.clear();
+    m_queue.clear();
+    ++m_revision;
+    emit revisionChanged();
+}
+
+void IconCache::ensureClearThemes()
+{
+    if (m_clearProcess || m_helper.isEmpty())
+        return;
+
+    auto *process = new QProcess(this);
+    m_clearProcess = process;
+    process->setProcessChannelMode(QProcess::SeparateChannels);
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        if (m_clearProcess == process)
+            m_clearProcess = nullptr;
+        process->deleteLater();
+    });
+    connect(process, &QProcess::finished, this, [this, process](int, QProcess::ExitStatus) {
+        const QByteArray out = process->readAllStandardOutput();
+        if (m_clearProcess == process)
+            m_clearProcess = nullptr;
+        process->deleteLater();
+        if (out.contains("synced "))
+            emit clearThemesSynced();
+    });
+    process->start(m_helper, {QStringLiteral("--ensure-clear")});
 }
 
 QString IconCache::url(const QString &name, int px)

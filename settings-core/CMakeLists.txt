@@ -105,6 +105,8 @@ lerp_stage_qml_backing(lerpfiles)
 # Staged beside LerpFiles so module installation copies it without a second step.
 qt_add_executable(lerp-icon-cache
     src/iconcache_main.cpp
+    src/ClearIconBuilder.cpp
+    src/ClearIconBuilder.h
     src/FileUtils.cpp
     src/FileUtils.h
     src/ThemeIconCache.cpp
@@ -241,7 +243,11 @@ if(SETTINGSCORE_BUILD_TESTS)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 120)
 
-    add_executable(tst_iconcache tests/tst_iconcache.cpp)
+    add_executable(tst_iconcache
+        tests/tst_iconcache.cpp
+        src/ClearIconBuilder.cpp
+        src/ClearIconBuilder.h
+    )
     target_link_libraries(tst_iconcache PRIVATE lerpfiles Qt6::Gui Qt6::Qml Qt6::Test)
     target_include_directories(tst_iconcache PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_test(NAME tst_iconcache COMMAND tst_iconcache)
