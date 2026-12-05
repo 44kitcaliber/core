@@ -45,13 +45,13 @@ QtObject {
         return hit !== "" ? hit : Quickshell.iconPath(n, true);
     }
 
-    // Custom IconThemePath queries and non-icon providers bypass IconCache.
+    // Prefer themed overrides even for ?path= tray icon queries (e.g. broken SNI IconThemePath).
     function resolve(value, logicalPx) {
         var v = String(value || "");
         if (v === "") return "";
         if (v.indexOf("image://icon/") === 0) {
-            if (v.indexOf("?") >= 0) return v;
-            var n = v.substring("image://icon/".length);
+            var q = v.indexOf("?");
+            var n = q >= 0 ? v.substring("image://icon/".length, q) : v.substring("image://icon/".length);
             try { n = decodeURIComponent(n); } catch (e) {}
             var resolved = src(n, logicalPx);
             return resolved !== "" ? resolved : v;
