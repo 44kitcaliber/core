@@ -181,7 +181,6 @@ public:
         QMutexLocker locker(&m_mutex);
         if (!m_shapes.contains(shape))
             m_shapes.append(shape);
-        m_dirty = true;
         locker.unlock();
         scheduleUpdate();
     }
@@ -189,18 +188,13 @@ public:
     void removeShape(BackdropShape *shape)
     {
         QMutexLocker locker(&m_mutex);
-        if (m_shapes.removeOne(shape))
-            m_dirty = true;
+        m_shapes.removeOne(shape);
         locker.unlock();
         scheduleUpdate();
     }
 
     void markDirty()
     {
-        {
-            QMutexLocker locker(&m_mutex);
-            m_dirty = true;
-        }
         scheduleUpdate();
     }
 
@@ -369,7 +363,7 @@ private:
                 resolvedStrength = shape->strength();
         }
 
-        if (m_hasSent && !m_dirty && current == m_lastSent && resolvedVariant == m_lastVariant && approxEq(resolvedStrength, m_lastStrength))
+        if (m_hasSent && current == m_lastSent && resolvedVariant == m_lastVariant && approxEq(resolvedStrength, m_lastStrength))
             return;
 
         lerp_blur_surface_v1_set_variant(m_blurSurface, resolvedVariant);
@@ -392,7 +386,6 @@ private:
         m_lastVariant = resolvedVariant;
         m_lastStrength = resolvedStrength;
         m_hasSent = true;
-        m_dirty = false;
 #endif
     }
 
@@ -407,14 +400,12 @@ private:
         m_boundSurface = nullptr;
         m_hasSent = false;
         m_lastSent.clear();
-        m_dirty = true;
 #endif
     }
 
     QQuickWindow *m_window = nullptr;
     QMutex m_mutex;
     QList<BackdropShape *> m_shapes;
-    bool m_dirty = true;
 #if defined(LERP_HAVE_WAYLAND_CLIENT) && defined(LERP_HAVE_BLUR_PROTOCOL)
     wl_surface *m_boundSurface = nullptr;
     lerp_blur_surface_v1 *m_blurSurface = nullptr;
