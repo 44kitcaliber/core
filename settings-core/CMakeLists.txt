@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.21)
-project(SettingsCore VERSION 1.0.0 LANGUAGES CXX)
+project(SettingsCore VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Network DBus)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml Network DBus)
+find_package(Qt6 QUIET COMPONENTS GuiPrivate)
 qt_standard_project_setup(REQUIRES 6.4)
 
 option(SETTINGSCORE_BUILD_TESTS "Build the SettingsCore QtTest suites" ON)
@@ -135,6 +136,27 @@ find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
 endif()
+find_program(WAYLAND_SCANNER wayland-scanner)
+
+set(LERP_BLUR_PROTO_SOURCES)
+if(TARGET PkgConfig::WAYLAND_CLIENT AND WAYLAND_SCANNER AND TARGET Qt6::GuiPrivate)
+    set(LERP_BLUR_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/lerp-blur-v1.xml")
+    set(LERP_BLUR_HDR "${CMAKE_CURRENT_BINARY_DIR}/lerp-blur-v1-client-protocol.h")
+    set(LERP_BLUR_SRC "${CMAKE_CURRENT_BINARY_DIR}/lerp-blur-v1-protocol.c")
+    add_custom_command(
+        OUTPUT "${LERP_BLUR_HDR}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${LERP_BLUR_XML}" "${LERP_BLUR_HDR}"
+        DEPENDS "${LERP_BLUR_XML}"
+        VERBATIM
+    )
+    add_custom_command(
+        OUTPUT "${LERP_BLUR_SRC}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${LERP_BLUR_XML}" "${LERP_BLUR_SRC}"
+        DEPENDS "${LERP_BLUR_XML}"
+        VERBATIM
+    )
+    set(LERP_BLUR_PROTO_SOURCES "${LERP_BLUR_HDR}" "${LERP_BLUR_SRC}")
+endif()
 
 qt_add_qml_module(lerpsystem
     URI LerpSystem
@@ -150,13 +172,20 @@ qt_add_qml_module(lerpsystem
         src/SystemInhibitor.h
         src/HyprlandRequest.cpp
         src/HyprlandRequest.h
+        src/BackdropShape.cpp
+        src/BackdropShape.h
+        ${LERP_BLUR_PROTO_SOURCES}
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpSystem"
 )
-target_include_directories(lerpsystem PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(lerpsystem PRIVATE Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::Qml)
+target_include_directories(lerpsystem PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(lerpsystem PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Network Qt6::Qml)
 if(TARGET PkgConfig::WAYLAND_CLIENT)
     target_compile_definitions(lerpsystem PRIVATE LERP_HAVE_WAYLAND_CLIENT=1)
     target_link_libraries(lerpsystem PRIVATE PkgConfig::WAYLAND_CLIENT)
+endif()
+if(LERP_BLUR_PROTO_SOURCES)
+    target_compile_definitions(lerpsystem PRIVATE LERP_HAVE_BLUR_PROTOCOL=1)
+    target_link_libraries(lerpsystem PRIVATE Qt6::GuiPrivate)
 endif()
 lerp_stage_qml_backing(lerpsystem)
 
@@ -272,7 +301,7 @@ if(SETTINGSCORE_BUILD_TESTS)
         TIMEOUT 30)
 
     add_executable(tst_system tests/tst_system.cpp)
-    target_link_libraries(tst_system PRIVATE lerpsystem Qt6::Gui Qt6::DBus Qt6::Qml Qt6::Test)
+    target_link_libraries(tst_system PRIVATE lerpsystem Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Qml Qt6::Test)
     target_include_directories(tst_system PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_test(NAME tst_system COMMAND tst_system)
     set_tests_properties(tst_system PROPERTIES
