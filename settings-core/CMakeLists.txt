@@ -150,6 +150,14 @@ qt_add_qml_module(lerpsystem
         src/SystemInhibitor.h
         src/HyprlandRequest.cpp
         src/HyprlandRequest.h
+        src/AppMenuModel.cpp
+        src/AppMenuModel.h
+        src/AppMenuRegistrar.cpp
+        src/AppMenuRegistrar.h
+        src/DBusMenuBackend.cpp
+        src/DBusMenuBackend.h
+        src/GMenuBackend.cpp
+        src/GMenuBackend.h
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpSystem"
 )
 target_include_directories(lerpsystem PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -278,4 +286,10 @@ if(SETTINGSCORE_BUILD_TESTS)
     set_tests_properties(tst_system PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 30)
+
+    add_executable(tst_appmenu tests/tst_appmenu.cpp)
+    target_link_libraries(tst_appmenu PRIVATE lerpsystem Qt6::DBus Qt6::Qml Qt6::Test)
+    target_include_directories(tst_appmenu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_appmenu COMMAND tst_appmenu)
+    set_tests_properties(tst_appmenu PROPERTIES TIMEOUT 30)
 endif()

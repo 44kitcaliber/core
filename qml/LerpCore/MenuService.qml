@@ -2,6 +2,7 @@
 // shell's menu IPC. Presentation (open menu, selected row, geometry) stays in
 // the bar and popover components.
 pragma Singleton
+import QtQml
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -41,6 +42,47 @@ Scope {
         } catch (failure) {
         }
         activeWin = parsed && parsed.address ? parsed : null
+        if (activeWin) s.noteMenuSupport(activeWin)
+    }
+
+    // Owning the AppMenu registrar makes Qt and Electron apps drop their in-window
+    // menu bars, so serve it only on compositors that report window menus.
+    function noteMenuSupport(win) {
+        if (win.appMenu !== undefined) AppMenuRegistrar.enable()
+    }
+    Component.onCompleted: {
+        var clients = []
+        try {
+            clients = JSON.parse(HyprlandRequest.request(Hyprland.requestSocketPath, "j/clients"))
+        } catch (failure) {
+        }
+        if (Array.isArray(clients) && clients.length > 0) s.noteMenuSupport(clients[0])
+    }
+
+    // The focused window's own menu bar: the compositor's appMenu, then its
+    // XWayland window id, then its pid in the AppMenu registrar.
+    readonly property var appMenuSource: {
+        void AppMenuRegistrar.revision
+        return AppMenuRegistrar.resolve(activeWin || ({}))
+    }
+    readonly property AppMenuModel appMenu: AppMenuModel {
+        type: String(s.appMenuSource.type || "")
+        service: String(s.appMenuSource.service || "")
+        path: String(s.appMenuSource.path || "")
+        menubarPath: String(s.appMenuSource.menubarPath || "")
+        appMenuPath: String(s.appMenuSource.appMenuPath || "")
+        appId: String(s.appMenuSource.appId || "")
+        applicationPath: String(s.appMenuSource.applicationPath || "")
+        windowPath: String(s.appMenuSource.windowPath || "")
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name !== "appmenu" || !s.activeWin) return
+            var bare = function(address) { return String(address || "").replace(/^0x/, "") }
+            if (bare(event.data) === bare(s.activeWin.address)) s.refreshActive()
+        }
     }
 
     function needle(query) {
