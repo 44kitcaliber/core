@@ -43,8 +43,32 @@ Scope {
     readonly property bool shadowSoft: appearanceCfg.shadowSoft === true
     readonly property int shadowInactiveSize: appearanceCfg.shadowInactiveSize !== undefined ? Math.max(-1, Math.min(60, Math.round(Number(appearanceCfg.shadowInactiveSize)))) : -1
     readonly property bool windowRim: appearanceCfg.windowRim === true
-    readonly property bool shadowDefaults: shadowsOn && shadowSize === 18 && !shadowSoft && shadowInactiveSize < 0 && !windowRim
-    readonly property string shadowSig: [shadowsOn, shadowSize, shadowSoft, shadowInactiveSize, windowRim].join("|")
+    // "lerp" = 50-look-and-feel.lua, "tahoe" = measured macOS Tahoe 26.7.3 window shadows
+    // (desktop/docs/research/tahoe-ui-pipeline.md §5), "custom" = the size/soft/inactive controls.
+    readonly property string shadowPreset: ["lerp", "tahoe", "custom"].indexOf(appearanceCfg.shadowPreset) >= 0 ? appearanceCfg.shadowPreset : "lerp"
+    readonly property bool darkMode: barCfg.darkMode !== false
+    readonly property bool shadowDefaults: shadowsOn && shadowPreset === "lerp" && !windowRim
+    readonly property string shadowSig: [shadowsOn, shadowPreset, shadowSize, shadowSoft, shadowInactiveSize, windowRim, shadowPreset === "tahoe" ? darkMode : ""].join("|")
+
+    // Complete shadow spec for the current preset, so switching presets never leaves values behind.
+    function shadowSpec() {
+        var lerp = { gaussian: false, range: 18, power: 2, offset: [0, 4], color: "00000038",
+                     rangeInactive: 18, offsetInactive: [0, 4], colorInactive: "00000038", rim: windowRim, rimColor: "33ffffff" };
+        if (shadowPreset === "tahoe") {
+            // Gaussian fit: active σ 19.4, dy 18, α 0.39 light / 0.69 dark; inactive σ 11.5, dy 8,
+            // α 0.24 / 0.43. hyprlerp's gaussian uses σ = range / 3. 1 px rim on all edges (+42 in dark).
+            return { gaussian: true, range: 58, power: 2, offset: [0, 18], color: darkMode ? "000000b0" : "00000063",
+                     rangeInactive: 35, offsetInactive: [0, 8], colorInactive: darkMode ? "0000006e" : "0000003d",
+                     rim: windowRim, rimColor: "33ffffff" };
+        }
+        if (shadowPreset === "custom") {
+            var inactive = shadowInactiveSize >= 0 ? shadowInactiveSize : shadowSize;
+            lerp.gaussian = shadowSoft;
+            lerp.range = shadowSize;
+            lerp.rangeInactive = inactive;
+        }
+        return lerp;
+    }
     property bool shadowTouched: false
 
     readonly property string inputSig: [
@@ -107,12 +131,16 @@ Scope {
 
     function applyShadows() {
         function b(v) { return v ? "true" : "false"; }
-        var inactive = shadowInactiveSize >= 0 ? shadowInactiveSize : shadowSize;
+        function v2(v) { return "{ " + v[0] + ", " + v[1] + " }"; }
+        var s = shadowSpec();
         // gaussian/*_inactive/rim exist only in hyprlerp, hence pcall.
         HyprlandRequest.request(Hyprland.requestSocketPath,
-            "eval hl.config({ decoration = { shadow = { enabled = " + b(shadowsOn) + ", range = " + shadowSize + " } } }); "
-            + "pcall(hl.config, { decoration = { shadow = { gaussian = " + b(shadowSoft)
-            + ", range_inactive = " + inactive + " }, rim = { enabled = " + b(windowRim) + " } } })");
+            "eval hl.config({ decoration = { shadow = { enabled = " + b(shadowsOn) + ", range = " + s.range
+            + ", render_power = " + s.power + ", offset = " + v2(s.offset)
+            + ", color = \"rgba(" + s.color + ")\", color_inactive = \"rgba(" + s.colorInactive + ")\" } } }); "
+            + "pcall(hl.config, { decoration = { shadow = { gaussian = " + b(s.gaussian)
+            + ", range_inactive = " + s.rangeInactive + ", offset_inactive = " + v2(s.offsetInactive)
+            + " }, rim = { enabled = " + b(s.rim) + ", color = \"rgba(" + s.rimColor + ")\" } } })");
     }
 
     function syncAll() {

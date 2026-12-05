@@ -9,6 +9,7 @@
       "accentMode": "multicolor",
       "highlightColor": "auto",
       "windowShadows": true,
+      "shadowPreset": "lerp",
       "shadowSize": 18,
       "shadowSoft": false,
       "shadowInactiveSize": -1,

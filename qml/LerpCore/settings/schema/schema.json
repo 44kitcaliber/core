@@ -40,6 +40,14 @@
         "windowShadows": {
           "type": "bool"
         },
+        "shadowPreset": {
+          "type": "string",
+          "enum": [
+            "lerp",
+            "tahoe",
+            "custom"
+          ]
+        },
         "shadowSize": {
           "type": "number",
           "min": 0,
