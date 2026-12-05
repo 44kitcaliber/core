@@ -658,6 +658,12 @@ Scope {
         function toggle(): void { Settings.patch("bar", { barEnabled: s.barCfg.barEnabled === false }) }
     }
 
+    // `qs ipc call menubar focus` (bound to ⌃F2, macOS "Move focus to the menu bar").
+    IpcHandler {
+        target: "menubar"
+        function focus(): void { s.menuBarFocusRequested() }
+    }
+
     IpcHandler {
         target: "controlcenter"
         function open(): void { s.controlCentreRequested(true) }
@@ -695,4 +701,5 @@ Scope {
     signal spotlightPanelRequested(string mode)
     signal spotlightQueryRequested(string query)
     signal aboutRequested()
+    signal menuBarFocusRequested()
 }

@@ -7,7 +7,12 @@
       "trafficLights": "liquid",
       "iconStyle": "default",
       "accentMode": "multicolor",
-      "highlightColor": "auto"
+      "highlightColor": "auto",
+      "windowShadows": true,
+      "shadowSize": 18,
+      "shadowSoft": false,
+      "shadowInactiveSize": -1,
+      "windowRim": false
     },
     "glass": {
       "enabled": true,

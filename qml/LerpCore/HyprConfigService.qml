@@ -35,6 +35,18 @@ Scope {
     readonly property bool tpGestureNotifications: barCfg.tpGestureNotifications !== false
     readonly property bool centerNewWindows: barCfg.centerNewWindows !== false
 
+    // Settings → Appearance → Window shadows. Defaults mirror Lerp's 50-look-and-feel.lua,
+    // so nothing is pushed at startup until the user moves away from them.
+    readonly property var appearanceCfg: Settings.appearance || ({})
+    readonly property bool shadowsOn: appearanceCfg.windowShadows !== false
+    readonly property int shadowSize: appearanceCfg.shadowSize !== undefined ? Math.max(0, Math.min(60, Math.round(Number(appearanceCfg.shadowSize)))) : 18
+    readonly property bool shadowSoft: appearanceCfg.shadowSoft === true
+    readonly property int shadowInactiveSize: appearanceCfg.shadowInactiveSize !== undefined ? Math.max(-1, Math.min(60, Math.round(Number(appearanceCfg.shadowInactiveSize)))) : -1
+    readonly property bool windowRim: appearanceCfg.windowRim === true
+    readonly property bool shadowDefaults: shadowsOn && shadowSize === 18 && !shadowSoft && shadowInactiveSize < 0 && !windowRim
+    readonly property string shadowSig: [shadowsOn, shadowSize, shadowSoft, shadowInactiveSize, windowRim].join("|")
+    property bool shadowTouched: false
+
     readonly property string inputSig: [
         kbRepeatRate, kbRepeatDelay, mouseSens, mouseNatural,
         tpNatural, tpTap, tpDwt, tpScroll, tpClickfinger, tpTapAndDrag, tpDragLock,
@@ -93,19 +105,37 @@ Scope {
             "eval hl.config({ general = { floating_placement = \"" + mode + "\" } })");
     }
 
+    function applyShadows() {
+        function b(v) { return v ? "true" : "false"; }
+        var inactive = shadowInactiveSize >= 0 ? shadowInactiveSize : shadowSize;
+        // gaussian/*_inactive/rim exist only in hyprlerp, hence pcall.
+        HyprlandRequest.request(Hyprland.requestSocketPath,
+            "eval hl.config({ decoration = { shadow = { enabled = " + b(shadowsOn) + ", range = " + shadowSize + " } } }); "
+            + "pcall(hl.config, { decoration = { shadow = { gaussian = " + b(shadowSoft)
+            + ", range_inactive = " + inactive + " }, rim = { enabled = " + b(windowRim) + " } } })");
+    }
+
     function syncAll() {
         if (!Settings.ready) return;
         inputApplyT.restart();
+        if (!shadowDefaults || shadowTouched) shadowApplyT.restart();
         applyWindowPlacement(centerNewWindows);
     }
 
     onInputSigChanged: if (Settings.ready) inputApplyT.restart()
+    onShadowSigChanged: if (Settings.ready) { shadowTouched = true; shadowApplyT.restart(); }
     onCenterNewWindowsChanged: if (Settings.ready) applyWindowPlacement(centerNewWindows)
 
     Timer {
         id: inputApplyT
         interval: 150
         onTriggered: root.applyInput()
+    }
+
+    Timer {
+        id: shadowApplyT
+        interval: 150
+        onTriggered: root.applyShadows()
     }
 
     Connections {

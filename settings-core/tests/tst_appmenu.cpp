@@ -286,13 +286,13 @@ private slots:
         QCOMPARE(index, 5);
         QCOMPARE(AppMenuText::stripMnemonic(QStringLiteral("snake__case"), &index), QStringLiteral("snake_case"));
         QCOMPARE(index, -1);
-        QCOMPARE(AppMenuText::gtkAccel(QStringLiteral("<Primary><Shift>s")), QStringLiteral("Ctrl+Shift+S"));
-        QCOMPARE(AppMenuText::gtkAccel(QStringLiteral("<Control>plus")), QStringLiteral("Ctrl++"));
+        QCOMPARE(AppMenuText::gtkAccel(QStringLiteral("<Primary><Shift>s")), QString::fromUtf16(u"\u2303\u21E7S"));
+        QCOMPARE(AppMenuText::gtkAccel(QStringLiteral("<Control>plus")), QString::fromUtf16(u"\u2303+"));
         QCOMPARE(AppMenuText::gtkAccel(QStringLiteral("F11")), QStringLiteral("F11"));
         QCOMPARE(AppMenuText::gtkAccel(QString()), QString());
         QCOMPARE(AppMenuText::dbusmenuShortcut({ QStringLiteral("Control"), QStringLiteral("Alt"), QStringLiteral("Delete") }),
-                 QStringLiteral("Ctrl+Alt+Delete"));
-        QCOMPARE(AppMenuText::dbusmenuShortcut({ QStringLiteral("Super"), QStringLiteral("page_up") }), QStringLiteral("Super+Page up"));
+                 QString::fromUtf16(u"Alt+\u2303Delete"));
+        QCOMPARE(AppMenuText::dbusmenuShortcut({ QStringLiteral("Super"), QStringLiteral("page_up") }), QString::fromUtf16(u"\u2318Page up"));
     }
 
     // Must run first: it is the only test that sees the registry before it exists.
@@ -432,7 +432,7 @@ private slots:
         QCOMPARE(file->count(), 5);
         AppMenuItem *open = at(file->childItems(), 0);
         QCOMPARE(open->label(), QStringLiteral("Open…"));
-        QCOMPARE(open->shortcut(), QStringLiteral("Ctrl+O"));
+        QCOMPARE(open->shortcut(), QString::fromUtf16(u"\u2303O"));
         QVERIFY(at(file->childItems(), 1)->isSeparator());
         AppMenuItem *autosave = at(file->childItems(), 2);
         QCOMPARE(autosave->toggleType(), QStringLiteral("checkmark"));
@@ -543,14 +543,14 @@ private slots:
         QCOMPARE(file->count(), 5);
         const QList<AppMenuItem *> rows = file->childItems();
         QCOMPARE(rows.at(0)->label(), QStringLiteral("New"));
-        QCOMPARE(rows.at(0)->shortcut(), QStringLiteral("Ctrl+N"));
+        QCOMPARE(rows.at(0)->shortcut(), QString::fromUtf16(u"\u2303N"));
         QVERIFY(rows.at(0)->isEnabled());
         QCOMPARE(rows.at(1)->label(), QStringLiteral("Missing"));
         QVERIFY(!rows.at(1)->isEnabled());
         QVERIFY(rows.at(2)->isSeparator());
         QCOMPARE(rows.at(3)->label(), QStringLiteral("Recent"));
         QVERIFY(!rows.at(3)->isEnabled());
-        QCOMPARE(rows.at(4)->shortcut(), QStringLiteral("Ctrl+Q"));
+        QCOMPARE(rows.at(4)->shortcut(), QString::fromUtf16(u"\u2303Q"));
 
         AppMenuItem *dark = at(view->childItems(), 0);
         AppMenuItem *small = at(view->childItems(), 1);

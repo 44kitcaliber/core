@@ -35,7 +35,7 @@ namespace AppMenuText {
 // Strips `_` mnemonics (`__` is a literal underscore); `mnemonicIndex` gets the
 // index of the mnemonic character in the stripped label, or -1.
 QString stripMnemonic(const QString &raw, int *mnemonicIndex);
-// DBusMenu `shortcut` (aas) first chord, e.g. {"Control","Shift","s"} -> "Ctrl+Shift+S".
+// DBusMenu `shortcut` (aas) first chord, e.g. {"Control","Shift","s"} -> "⌃⇧S" (Alt stays "Alt+").
 QString dbusmenuShortcut(const QStringList &keys);
 // GTK accelerator string, e.g. "<Primary><Shift>s" -> "Ctrl+Shift+S".
 QString gtkAccel(const QString &accel);

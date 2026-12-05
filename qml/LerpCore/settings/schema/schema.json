@@ -36,6 +36,25 @@
         },
         "highlightColor": {
           "type": "string"
+        },
+        "windowShadows": {
+          "type": "bool"
+        },
+        "shadowSize": {
+          "type": "number",
+          "min": 0,
+          "max": 60
+        },
+        "shadowSoft": {
+          "type": "bool"
+        },
+        "shadowInactiveSize": {
+          "type": "number",
+          "min": -1,
+          "max": 60
+        },
+        "windowRim": {
+          "type": "bool"
         }
       }
     },

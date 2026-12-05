@@ -67,17 +67,18 @@ static QString joinChord(bool ctrl, bool alt, bool shift, bool super, const QStr
 {
     if (key.isEmpty())
         return {};
-    QStringList parts;
-    if (ctrl)
-        parts << QStringLiteral("Ctrl");
+    // macOS-style modifier glyphs in Tahoe order; Alt stays spelled out since the
+    // Option glyph would misdescribe the Linux key.
+    QString out;
     if (alt)
-        parts << QStringLiteral("Alt");
+        out += QStringLiteral("Alt+");
+    if (ctrl)
+        out += QChar(0x2303); // ⌃
     if (shift)
-        parts << QStringLiteral("Shift");
+        out += QChar(0x21E7); // ⇧
     if (super)
-        parts << QStringLiteral("Super");
-    parts << keyName(key);
-    return parts.join(QLatin1Char('+'));
+        out += QChar(0x2318); // ⌘
+    return out + keyName(key);
 }
 
 QString dbusmenuShortcut(const QStringList &keys)
