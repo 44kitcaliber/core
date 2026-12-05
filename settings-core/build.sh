@@ -71,11 +71,28 @@ if [ -z "$schema_dir" ] || [ ! -f "$schema_dir/defaults.json" ]; then
     exit 1
 fi
 
+cpus=$(nproc)
+jobs=${LERP_BUILD_JOBS:-$(( cpus > 4 ? cpus / 2 : 2 ))}
+nice_cmd=""
+command -v nice >/dev/null 2>&1 && nice_cmd="nice -n 19"
+command -v ionice >/dev/null 2>&1 && nice_cmd="$nice_cmd ionice -c 3"
+
+extra_cmake=""
+if command -v ccache >/dev/null 2>&1; then
+    extra_cmake="$extra_cmake -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+fi
+if command -v mold >/dev/null 2>&1; then
+    extra_cmake="$extra_cmake -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold"
+fi
+
+# shellcheck disable=SC2086
 cmake -S "$root" -B "$build_dir" -G Ninja \
     -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-RelWithDebInfo}" \
     -DSETTINGSCORE_BUILD_TESTS="$build_tests" \
-    -DSETTINGSCORE_SCHEMA_DIR="$schema_dir"
-cmake --build "$build_dir"
+    -DSETTINGSCORE_SCHEMA_DIR="$schema_dir" \
+    $extra_cmake
+# shellcheck disable=SC2086
+$nice_cmd ninja -C "$build_dir" -j"$jobs" -l"${jobs}.0"
 
 if [ "$run_tests" = 1 ] && [ "$build_tests" = ON ]; then
     ctest --test-dir "$build_dir" --output-on-failure
