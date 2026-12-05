@@ -128,7 +128,7 @@ for d in "${data_dirs[@]}"; do
     done
 done
 
-for fm in dolphin nautilus thunar nemo pcmanfm-qt pcmanfm caja spacefm; do
+for fm in arke dolphin nautilus thunar nemo pcmanfm-qt pcmanfm caja spacefm; do
     if command -v "$fm" >/dev/null 2>&1; then
         setsid -f "$fm" "$dir" >/dev/null 2>&1 </dev/null && exit 0
     fi
