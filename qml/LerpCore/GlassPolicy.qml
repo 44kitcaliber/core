@@ -26,6 +26,11 @@ QtObject {
     }
 
     readonly property real opacity: setting("opacity")
+    // Frost-mode menu fill; -1 follows the menu's own glass tint (the Tint slider).
+    readonly property real frostMenuTint: setting("frostMenuTint", 0.58)
+    function menuTint(follow) {
+        return mode === "frost" && frostMenuTint >= 0 ? frostMenuTint : follow
+    }
     readonly property real liquid: mode === "liquid" ? setting("liquid") : 0
     readonly property real rim: setting("rim")
     readonly property real grain: setting("grain")
