@@ -26,8 +26,12 @@ public:
         QVariantMap props;
         QList<int> children;
     };
+    // Clients are untrusted: layouts deeper than this are cut, and an id that repeats an
+    // ancestor (a cycle) is dropped, so a malformed menu cannot recurse the shell to death.
+    static constexpr int kMaxDepth = 16;
+    static constexpr int kMaxNodes = 4096;
     // Reads one GetLayout (ia{sv}av) node and its descendants into `out`; returns its id.
-    static int readLayout(const QDBusArgument &arg, QHash<int, Entry> &out);
+    static int readLayout(const QDBusArgument &arg, QHash<int, Entry> &out, int depth = 0);
     static AppMenuNode toNode(int id, const QHash<int, Entry> &entries);
 
 private slots:

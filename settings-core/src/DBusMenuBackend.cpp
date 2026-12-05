@@ -6,6 +6,7 @@
 #include <QDBusVariant>
 #include <QDateTime>
 #include <QLoggingCategory>
+#include <QSet>
 
 Q_LOGGING_CATEGORY(lcDBusMenu, "lerp.appmenu.dbusmenu", QtInfoMsg)
 
@@ -58,7 +59,7 @@ QDBusMessage DBusMenuBackend::call(const QString &method) const
     return QDBusMessage::createMethodCall(m_service, m_path, kInterface, method);
 }
 
-int DBusMenuBackend::readLayout(const QDBusArgument &arg, QHash<int, Entry> &out)
+int DBusMenuBackend::readLayout(const QDBusArgument &arg, QHash<int, Entry> &out, int depth)
 {
     int id = 0;
     Entry entry;
@@ -69,7 +70,8 @@ int DBusMenuBackend::readLayout(const QDBusArgument &arg, QHash<int, Entry> &out
     while (!arg.atEnd()) {
         QDBusVariant child;
         arg >> child;
-        entry.children.append(readLayout(child.variant().value<QDBusArgument>(), out));
+        if (depth < kMaxDepth)
+            entry.children.append(readLayout(child.variant().value<QDBusArgument>(), out, depth + 1));
     }
     arg.endArray();
     arg.endStructure();
@@ -77,12 +79,15 @@ int DBusMenuBackend::readLayout(const QDBusArgument &arg, QHash<int, Entry> &out
     return id;
 }
 
-AppMenuNode DBusMenuBackend::toNode(int id, const QHash<int, Entry> &entries)
+namespace {
+// `budget` caps the whole tree too: shared (non-cyclic) children could still fan out exponentially.
+AppMenuNode buildNode(int id, const QHash<int, DBusMenuBackend::Entry> &entries, QSet<int> &ancestors, int depth, int &budget)
 {
+    --budget;
     AppMenuNode node;
     node.key = QString::number(id);
     node.ref = id;
-    const Entry entry = entries.value(id);
+    const DBusMenuBackend::Entry entry = entries.value(id);
     const QVariantMap &p = entry.props;
     node.separator = p.value(QStringLiteral("type")).toString() == QLatin1String("separator");
     node.label = AppMenuText::stripMnemonic(p.value(QStringLiteral("label")).toString(), &node.mnemonicIndex);
@@ -96,13 +101,25 @@ AppMenuNode DBusMenuBackend::toNode(int id, const QHash<int, Entry> &entries)
         node.toggleState = state == 1 ? 1 : (state == 0 ? 0 : -1);
     }
     node.shortcut = p.value(QStringLiteral("shortcut")).toString();
-    for (int child : entry.children) {
-        if (entries.contains(child))
-            node.children.append(toNode(child, entries));
+    if (depth < DBusMenuBackend::kMaxDepth) {
+        ancestors.insert(id);
+        for (int child : entry.children) {
+            if (budget > 0 && entries.contains(child) && !ancestors.contains(child))
+                node.children.append(buildNode(child, entries, ancestors, depth + 1, budget));
+        }
+        ancestors.remove(id);
     }
     node.submenu = p.value(QStringLiteral("children-display")).toString() == QLatin1String("submenu")
         || !node.children.isEmpty();
     return node;
+}
+}
+
+AppMenuNode DBusMenuBackend::toNode(int id, const QHash<int, Entry> &entries)
+{
+    QSet<int> ancestors;
+    int budget = kMaxNodes;
+    return buildNode(id, entries, ancestors, 0, budget);
 }
 
 void DBusMenuBackend::fetchLayout()

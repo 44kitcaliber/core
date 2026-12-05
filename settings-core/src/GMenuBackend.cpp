@@ -62,6 +62,8 @@ struct Builder {
     const GMenuBackend::Menus &menus;
     const QHash<QString, GMenuBackend::Actions> &actions;
     QString keyPrefix;
+    // Menus may reference each other in cycles; the depth cap alone still lets them fan out exponentially.
+    mutable int budget = 4096;
 
     const GMenuBackend::Action *action(const QString &full) const
     {
@@ -133,12 +135,14 @@ struct Builder {
     QList<AppMenuNode> items(quint64 menuKey, int depth) const
     {
         QList<AppMenuNode> out;
-        if (depth > kMaxDepth)
+        if (depth > kMaxDepth || budget <= 0)
             return out;
         const QList<QVariantMap> source = menus.value(menuKey);
         const QString prefix = keyPrefix + QStringLiteral("%1:%2:").arg(menuKey >> 32).arg(menuKey & 0xffffffffu);
         bool pendingSeparator = false;
         for (qsizetype i = 0; i < source.size(); ++i) {
+            if (--budget < 0)
+                break;
             const QVariantMap &item = source.at(i);
             const QString key = prefix + QString::number(i);
             if (!item.contains(kSection)) {

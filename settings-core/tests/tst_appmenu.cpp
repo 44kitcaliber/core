@@ -1,5 +1,6 @@
 #include "AppMenuModel.h"
 #include "AppMenuRegistrar.h"
+#include "DBusMenuBackend.h"
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -10,6 +11,7 @@
 #include <QDBusVirtualObject>
 #include <QtTest>
 
+#include <functional>
 #include <memory>
 
 struct FakeLayout {
@@ -295,6 +297,53 @@ private slots:
         QCOMPARE(AppMenuText::dbusmenuShortcut({ QStringLiteral("Super"), QStringLiteral("page_up") }), QString::fromUtf16(u"\u2318Page up"));
     }
 
+    // Untrusted layouts: a self/ancestor reference, a deep chain and a fan-out DAG must not
+    // recurse without bound (an Electron app once crashed the shell this way).
+    void dbusmenuMalformedLayouts()
+    {
+        using Entry = DBusMenuBackend::Entry;
+        auto item = [](const QString &label, QList<int> children) {
+            Entry e;
+            e.props.insert(QStringLiteral("label"), label);
+            e.children = children;
+            return e;
+        };
+
+        QHash<int, Entry> cyclic;
+        cyclic.insert(0, item(QString(), { 1 }));
+        cyclic.insert(1, item(QStringLiteral("File"), { 1, 2, 0 }));
+        cyclic.insert(2, item(QStringLiteral("Open"), { 1 }));
+        const AppMenuNode root = DBusMenuBackend::toNode(0, cyclic);
+        QCOMPARE(root.children.size(), 1);
+        const AppMenuNode file = root.children.first();
+        QCOMPARE(file.label, QStringLiteral("File"));
+        QCOMPARE(file.children.size(), 1);
+        QCOMPARE(file.children.first().label, QStringLiteral("Open"));
+        QVERIFY(file.children.first().children.isEmpty());
+
+        QHash<int, Entry> chain;
+        for (int i = 0; i < 1000; ++i)
+            chain.insert(i, item(QString::number(i), { i + 1 }));
+        AppMenuNode node = DBusMenuBackend::toNode(0, chain);
+        int depth = 0;
+        while (!node.children.isEmpty()) {
+            node = node.children.first();
+            ++depth;
+        }
+        QCOMPARE(depth, DBusMenuBackend::kMaxDepth);
+
+        QHash<int, Entry> fan;
+        for (int i = 0; i < 40; ++i)
+            fan.insert(i, item(QString::number(i), QList<int>(8, i + 1)));
+        std::function<int(const AppMenuNode &)> count = [&](const AppMenuNode &n) {
+            int total = 1;
+            for (const AppMenuNode &c : n.children)
+                total += count(c);
+            return total;
+        };
+        QVERIFY(count(DBusMenuBackend::toNode(0, fan)) <= DBusMenuBackend::kMaxNodes);
+    }
+
     // Must run first: it is the only test that sees the registry before it exists.
     void registrarWaitsForFreeName()
     {
@@ -487,6 +536,35 @@ private slots:
         client.unregisterObject(QStringLiteral("/MenuBar/1"));
         release(client, QStringLiteral("dbusmenu-app"));
         QTRY_COMPARE(model->count(), 0);
+    }
+
+    // A GMenu whose sections and submenus point back at themselves must build a bounded tree.
+    void gmenuCyclicMenus()
+    {
+        if (!haveBus())
+            QSKIP("no session bus");
+        QDBusConnection client = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("gtk-cyclic"));
+        FakeGtkExporter fake;
+        auto item = [](std::initializer_list<std::pair<const QString, QVariant>> values) { return QVariantMap(values); };
+        QList<QVariantMap> loop;
+        for (int i = 0; i < 6; ++i)
+            loop.append(item({ { QStringLiteral(":section"), link(0, 1) } }));
+        loop.append(item({ { QStringLiteral("label"), QStringLiteral("Back") }, { QStringLiteral(":submenu"), link(0, 0) } }));
+        fake.groups.insert(0, {
+            { 0, 0, { item({ { QStringLiteral("label"), QStringLiteral("_File") }, { QStringLiteral(":submenu"), link(0, 1) } }) } },
+            { 0, 1, loop },
+        });
+        QVERIFY(client.registerVirtualObject(QStringLiteral("/org/cyclic"), &fake, QDBusConnection::SubPath));
+
+        auto model = std::make_unique<AppMenuModel>();
+        model->setType(QStringLiteral("gmenu"));
+        model->setService(client.baseService());
+        model->setMenubarPath(QStringLiteral("/org/cyclic/menus/menubar"));
+        QTRY_COMPARE(model->count(), 1);
+        QCOMPARE(at(model->items(), 0)->label(), QStringLiteral("File"));
+        model.reset();
+        client.unregisterObject(QStringLiteral("/org/cyclic"), QDBusConnection::UnregisterTree);
+        QDBusConnection::disconnectFromBus(QStringLiteral("gtk-cyclic"));
     }
 
     void gmenuModel()
