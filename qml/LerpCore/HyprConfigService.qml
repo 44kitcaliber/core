@@ -43,12 +43,14 @@ Scope {
     readonly property bool shadowSoft: appearanceCfg.shadowSoft === true
     readonly property int shadowInactiveSize: appearanceCfg.shadowInactiveSize !== undefined ? Math.max(-1, Math.min(60, Math.round(Number(appearanceCfg.shadowInactiveSize)))) : -1
     readonly property bool windowRim: appearanceCfg.windowRim === true
+    // Tahoe 1 px black outline outside the frame (opaque dark, ~0.2 light); off = Lerp's faint white border.
+    readonly property bool windowOutline: appearanceCfg.windowOutline === true
     // "lerp" = 50-look-and-feel.lua, "tahoe" = measured macOS Tahoe 26.7.3 window shadows
     // (desktop/docs/research/tahoe-ui-pipeline.md §5), "custom" = the size/soft/inactive controls.
     readonly property string shadowPreset: ["lerp", "tahoe", "custom"].indexOf(appearanceCfg.shadowPreset) >= 0 ? appearanceCfg.shadowPreset : "lerp"
     readonly property bool darkMode: barCfg.darkMode !== false
-    readonly property bool shadowDefaults: shadowsOn && shadowPreset === "lerp" && !windowRim
-    readonly property string shadowSig: [shadowsOn, shadowPreset, shadowSize, shadowSoft, shadowInactiveSize, windowRim, shadowPreset === "tahoe" ? darkMode : ""].join("|")
+    readonly property bool shadowDefaults: shadowsOn && shadowPreset === "lerp" && !windowRim && !windowOutline
+    readonly property string shadowSig: [shadowsOn, shadowPreset, shadowSize, shadowSoft, shadowInactiveSize, windowRim, windowOutline, (shadowPreset === "tahoe" || windowOutline) ? darkMode : ""].join("|")
 
     // Complete shadow spec for the current preset, so switching presets never leaves values behind.
     function shadowSpec() {
@@ -133,6 +135,7 @@ Scope {
         function b(v) { return v ? "true" : "false"; }
         function v2(v) { return "{ " + v[0] + ", " + v[1] + " }"; }
         var s = shadowSpec();
+        var outline = windowOutline ? (darkMode ? ["000000ff", "000000ff"] : ["00000033", "0000002b"]) : ["ffffff2a", "ffffff1c"];
         // gaussian/*_inactive/rim exist only in hyprlerp, hence pcall.
         HyprlandRequest.request(Hyprland.requestSocketPath,
             "eval hl.config({ decoration = { shadow = { enabled = " + b(shadowsOn) + ", range = " + s.range
@@ -140,7 +143,8 @@ Scope {
             + ", color = \"rgba(" + s.color + ")\", color_inactive = \"rgba(" + s.colorInactive + ")\" } } }); "
             + "pcall(hl.config, { decoration = { shadow = { gaussian = " + b(s.gaussian)
             + ", range_inactive = " + s.rangeInactive + ", offset_inactive = " + v2(s.offsetInactive)
-            + " }, rim = { enabled = " + b(s.rim) + ", color = \"rgba(" + s.rimColor + ")\" } } })");
+            + " }, rim = { enabled = " + b(s.rim) + ", color = \"rgba(" + s.rimColor + ")\" } } }); "
+            + "hl.config({ general = { border_size = 1, [\"col.active_border\"] = \"rgba(" + outline[0] + ")\", [\"col.inactive_border\"] = \"rgba(" + outline[1] + ")\" } })");
     }
 
     function syncAll() {

@@ -13,7 +13,8 @@
       "shadowSize": 18,
       "shadowSoft": false,
       "shadowInactiveSize": -1,
-      "windowRim": false
+      "windowRim": false,
+      "windowOutline": false
     },
     "glass": {
       "enabled": true,
