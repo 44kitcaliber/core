@@ -277,7 +277,7 @@ var strings = {
     "Flush": "Вплотную",
     "Floating": "Парит",
     "Automatically hide and show the Dock": "Автоматически скрывать и показывать Dock",
-    "Hides only while a tiled window needs the space": "Скрывается, только когда окну нужно место",
+    "Hides while a snapped, tiled, maximized or full-screen window reaches it; windows you place by hand never hide it": "Скрывается, пока до него доходит окно, прикреплённое к краю, плиточное, развёрнутое или полноэкранное; окна, размещённые вручную, его не скрывают",
     "Always hidden until the pointer touches the screen edge": "Всегда скрыт, пока указатель не коснётся края экрана",
     "Always visible and reserves screen space": "Всегда виден и занимает место на экране",
     "Smart": "Умно",

@@ -276,7 +276,7 @@ var strings = {
     "Flush": "Al ras",
     "Floating": "Flotante",
     "Automatically hide and show the Dock": "Ocultar y mostrar el Dock automáticamente",
-    "Hides only while a tiled window needs the space": "Solo se oculta si una ventana en mosaico necesita el espacio",
+    "Hides while a snapped, tiled, maximized or full-screen window reaches it; windows you place by hand never hide it": "Se oculta mientras lo alcanza una ventana ajustada, en mosaico, maximizada o a pantalla completa; las ventanas que colocas a mano nunca lo ocultan",
     "Always hidden until the pointer touches the screen edge": "Siempre oculto hasta que el puntero toca el borde",
     "Always visible and reserves screen space": "Siempre visible y reserva espacio",
     "Smart": "Inteligente",
