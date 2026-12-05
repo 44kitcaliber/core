@@ -185,6 +185,7 @@
       "showIndicators": true,
       "bounceOnLaunch": true,
       "showThumbs": true,
+      "thumbsMinimizedOnly": true,
       "windowCapture": true,
       "pinnedFolders": [],
       "iconTint": false,
