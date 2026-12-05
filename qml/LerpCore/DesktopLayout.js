@@ -1,9 +1,9 @@
 // Pure desktop grid geometry. No QML state, timers, processes, IPC or files.
 // The QML adapter and the offscreen smoke both import this file.
 
-var GRID_TOP = 42;
+var GRID_TOP = 44;
 var GRID_BOTTOM = 24;
-var GRID_SIDE = 16;
+var GRID_SIDE = 20;
 
 var PAD_WIDGETS = 6;
 var PAD_BLOCKERS = 6;
@@ -31,14 +31,14 @@ function screenMetrics(dock, name) {
 
     var sized = overlay && overlay.desktopIconSize !== undefined ? overlay : dock;
     var shown = overlay && overlay.desktopIcons !== undefined ? overlay : dock;
-    var rawSize = sized ? sized.desktopIconSize : 48;
+    var rawSize = sized ? sized.desktopIconSize : 64;
     var rawIcons = shown ? shown.desktopIcons : true;
 
-    var iconSize = Math.max(32, Math.min(128, Math.round(rawSize || 48)));
+    var iconSize = Math.max(32, Math.min(128, Math.round(rawSize || 64)));
     return {
         iconSize: iconSize,
-        cellW: Math.max(96, iconSize + 32),
-        cellH: iconSize + 56,
+        cellW: Math.max(108, iconSize + 48),
+        cellH: iconSize + 52,
         enabled: rawIcons === true
     };
 }
