@@ -271,6 +271,9 @@
         "clockHighlightStyle": {
           "enum": ["lerp", "wacos"]
         },
+        "workspacesPosition": {
+          "enum": ["status", "clock", "left", "app"]
+        },
         "barLogoMode": {
           "enum": [
             "lerp",

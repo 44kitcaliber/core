@@ -79,6 +79,7 @@
       "notifWidgets": [],
       "trayIconStyle": "lerp",
       "clockHighlightStyle": "lerp",
+      "workspacesPosition": "status",
       "ccControls": [
         "wifi",
         "nowplaying",
