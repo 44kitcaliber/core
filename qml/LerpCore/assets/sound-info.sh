@@ -52,6 +52,17 @@ add_dir() {
     done
 }
 
+# $1 = bar.uiSoundStyle. With "macos", the owner's own macOS alert sounds come first, so
+# their Glass/Pop/Tink win over Lerp's same-named ones. Only the classic alert names are
+# listed; the folder's event sounds (Screen_Capture, move_to_trash, ...) are not alerts.
+if [ "${1:-}" = "macos" ] && [ -d "$data_home/sounds/macos" ]; then
+    for n in Basso Blow Bottle Frog Funk Glass Hero Morse Ping Pop Purr Sosumi Submarine Tink; do
+        f="$data_home/sounds/macos/$n.wav"
+        [ -f "$f" ] || continue
+        seen="$seen|$n|"
+        printf 'sound=%s\t%s\n' "$n" "$f"
+    done
+fi
 add_dir "$data_home/sounds/lerp"
 add_dir "/usr/share/sounds/freedesktop/stereo"
 exit 0

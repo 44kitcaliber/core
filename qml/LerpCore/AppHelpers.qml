@@ -24,6 +24,9 @@ QtObject {
     }
 
     // macName picks the macOS file when one Lerp sound covers several macOS ones (trash: move vs empty).
+    // Files that stand in when a WacOS name is missing (most Mac sound sets lack notificacao).
+    readonly property var macFallbacks: ({ notificacao: "Glass" })
+
     function playSound(name, vol, macName) {
         if (Settings.bar && Settings.bar.uiSounds === false) return;
         var now = Date.now();
@@ -37,8 +40,10 @@ QtObject {
             Quickshell.execDetached(["pw-play", volume, lerpFile]);
             return;
         }
-        Quickshell.execDetached(["sh", "-c", 'f="$1"; [ -f "$f" ] || f="$2"; exec pw-play "$3" "$f"',
-            "sh", macSoundDir + "/" + mac + ".wav", lerpFile, volume]);
+        var alt = macFallbacks[mac] ? macSoundDir + "/" + macFallbacks[mac] + ".wav" : "";
+        Quickshell.execDetached(["sh", "-c",
+            'f="$1"; [ -f "$f" ] || f="$4"; [ -n "$f" ] && [ -f "$f" ] || f="$2"; exec pw-play "$3" "$f"',
+            "sh", macSoundDir + "/" + mac + ".wav", lerpFile, volume, alt]);
     }
 
     function toolCommand(name, args) {
