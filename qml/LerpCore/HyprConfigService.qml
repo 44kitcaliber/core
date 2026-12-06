@@ -55,13 +55,13 @@ Scope {
     // Complete shadow spec for the current preset, so switching presets never leaves values behind.
     function shadowSpec() {
         var lerp = { gaussian: false, range: 18, power: 2, offset: [0, 4], color: "00000038",
-                     rangeInactive: 18, offsetInactive: [0, 4], colorInactive: "00000038", rim: windowRim, rimColor: "ffffff33", rimColorInactive: "ffffff1f" };
+                     rangeInactive: 18, offsetInactive: [0, 4], colorInactive: "00000038", rim: windowRim, rimColor: "ffffff42", rimColorInactive: "ffffff24" };
         if (shadowPreset === "tahoe") {
             // Gaussian fit: active σ 19.4, dy 18, α 0.39 light / 0.69 dark; inactive σ 11.5, dy 8,
             // α 0.24 / 0.43. hyprlerp's gaussian uses σ = range / 3. 1 px rim on all edges (+42 in dark).
             return { gaussian: true, range: 58, power: 2, offset: [0, 18], color: darkMode ? "000000b0" : "00000063",
                      rangeInactive: 35, offsetInactive: [0, 8], colorInactive: darkMode ? "0000006e" : "0000003d",
-                     rim: windowRim, rimColor: "ffffff33", rimColorInactive: "ffffff1f" };
+                     rim: windowRim, rimColor: "ffffff42", rimColorInactive: "ffffff24" };
         }
         if (shadowPreset === "custom") {
             var inactive = shadowInactiveSize >= 0 ? shadowInactiveSize : shadowSize;
@@ -135,7 +135,7 @@ Scope {
         function b(v) { return v ? "true" : "false"; }
         function v2(v) { return "{ " + v[0] + ", " + v[1] + " }"; }
         var s = shadowSpec();
-        var outline = windowOutline ? (darkMode ? ["000000ff", "000000ff"] : ["00000033", "0000002b"]) : ["ffffff2a", "ffffff1c"];
+        var outline = windowOutline ? (darkMode ? ["000000e3", "000000cc"] : ["00000033", "0000002b"]) : ["ffffff2a", "ffffff1c"];
         // gaussian/*_inactive/rim exist only in hyprlerp, hence pcall.
         HyprlandRequest.request(Hyprland.requestSocketPath,
             "eval hl.config({ decoration = { shadow = { enabled = " + b(shadowsOn) + ", range = " + s.range
