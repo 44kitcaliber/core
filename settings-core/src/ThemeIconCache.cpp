@@ -1,6 +1,7 @@
 #include "ThemeIconCache.h"
 
 #include "FileUtils.h"
+#include "WacosIconStyle.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -211,7 +212,7 @@ QString ThemeIconCache::metaPath(const QString &theme, int px, const QString &na
 
 ThemeIconCache::ThemeIndex::ThemeIndex(const QString &theme)
 {
-    const QStringList chain = themeChain(theme);
+    const QStringList chain = themeChain(WacosIconStyle::baseTheme(theme));
     const QStringList roots = themeSearchPaths();
 
     // First index.theme in search order is the one QIconLoader reads.
@@ -279,7 +280,10 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
     if (theme.isEmpty() || name.isEmpty() || px <= 0)
         return fail(QStringLiteral("invalid icon request"));
 
-    QIcon::setThemeName(theme);
+    // A WacOS pseudo theme renders its base theme's icon, then restyles the pixels.
+    WacosIconStyle::Spec wacos;
+    const bool styled = WacosIconStyle::parse(theme, &wacos);
+    QIcon::setThemeName(styled ? wacos.base : theme);
     QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
     QIcon icon = QIcon::fromTheme(name);
     if (icon.isNull())
@@ -298,6 +302,8 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
             pixmap = pixmap.scaled(px, px, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         painter.drawPixmap((px - pixmap.width()) / 2, (px - pixmap.height()) / 2, pixmap);
     }
+    if (styled)
+        WacosIconStyle::apply(image, wacos);
 
     QString saveError;
     if (!FileUtils::savePngAtomic(image, png, &saveError))

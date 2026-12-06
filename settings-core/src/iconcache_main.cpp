@@ -2,6 +2,7 @@
 
 #include "ClearIconBuilder.h"
 #include "ThemeIconCache.h"
+#include "WacosIconStyle.h"
 
 #include <QElapsedTimer>
 #include <QGuiApplication>
@@ -124,7 +125,7 @@ int main(int argc, char **argv)
     if (theme.isEmpty() || jobs.isEmpty())
         return usage();
 
-    QIcon::setThemeName(theme);
+    QIcon::setThemeName(WacosIconStyle::baseTheme(theme));
     QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
 
     const ThemeIconCache::ThemeIndex index(theme);

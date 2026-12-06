@@ -27,6 +27,9 @@
             "tinted"
           ]
         },
+        "iconStyleSource": {
+          "enum": ["lerp", "wacos"]
+        },
         "accentMode": {
           "type": "string",
           "enum": [

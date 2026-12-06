@@ -11,6 +11,10 @@ Scope {
     readonly property string appearanceMode: (Settings.bar && Settings.bar.appearanceMode) ? String(Settings.bar.appearanceMode) : "dark"
     readonly property bool darkMode: !(Settings.bar && Settings.bar.darkMode === false)
     readonly property string iconStyle: (Settings.appearance && Settings.appearance.iconStyle) ? String(Settings.appearance.iconStyle) : "default"
+    // appearance.iconStyleSource: "lerp" uses the icon theme variants (and the tint shader);
+    // "wacos" restyles the shell's icons with WacOS's pixel filters in the icon cache.
+    readonly property string iconStyleSource: Settings.appearance && Settings.appearance.iconStyleSource === "wacos" ? "wacos" : "lerp"
+    readonly property string accentColor: String((Settings.dock && Settings.dock.accent) || "#0A84FF")
 
     property bool _syncedOnce: false
     property bool _lastSyncedDark: true
@@ -25,6 +29,9 @@ Scope {
         if (_syncedOnce && iconStyle !== _lastSyncedIconStyle)
             syncDesktopTheme(darkMode);
     }
+
+    onIconStyleSourceChanged: if (_syncedOnce) syncDesktopTheme(darkMode)
+    onAccentColorChanged: if (_syncedOnce && iconStyleSource === "wacos" && iconStyle === "tinted") syncDesktopTheme(darkMode)
 
     function autoIsDark() {
         var h = new Date().getHours();
@@ -87,6 +94,9 @@ Scope {
             'fi'
         ].join("\n");
         Quickshell.execDetached(["sh", "-c", script, "sh", isDark ? "1" : "0", iconTheme]);
+        // Apps keep the theme above; the shell's own icon cache switches to the WacOS-styled pseudo theme.
+        if (iconStyleSource === "wacos" && typeof IconCache.setThemeForStyleSource === "function")
+            IconCache.setThemeForStyleSource(iconStyle, isDark, "wacos", accentColor);
         if (!skipClearSync && (iconStyle === "clear" || iconStyle === "tinted") && typeof IconCache.ensureClearThemes === "function")
             IconCache.ensureClearThemes();
     }

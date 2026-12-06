@@ -94,6 +94,7 @@ qt_add_qml_module(lerpfiles
         src/AtomicFile.cpp
         src/AtomicFile.h
         src/ThemeIconCache.cpp
+        src/WacosIconStyle.cpp
         src/ThemeIconCache.h
         src/IconCache.cpp
         src/IconCache.h
@@ -114,6 +115,8 @@ qt_add_executable(lerp-icon-cache
     src/FileUtils.h
     src/ThemeIconCache.cpp
     src/ThemeIconCache.h
+    src/WacosIconStyle.cpp
+    src/WacosIconStyle.h
 )
 target_include_directories(lerp-icon-cache PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(lerp-icon-cache PRIVATE Qt6::Core Qt6::Gui)

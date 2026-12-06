@@ -1,6 +1,7 @@
 #include "IconCache.h"
 
 #include "ThemeIconCache.h"
+#include "WacosIconStyle.h"
 
 #include <QFileInfo>
 #include <QIcon>
@@ -69,7 +70,8 @@ void IconCache::setTheme(const QString &theme)
     m_queue.clear();
 
     m_theme = next;
-    QIcon::setThemeName(m_theme);
+    // Pseudo themes (WacOS styles) exist only in the cache; in-process lookups use the base theme.
+    QIcon::setThemeName(WacosIconStyle::baseTheme(m_theme));
     ++m_revision;
     emit themeChanged();
     emit revisionChanged();
@@ -77,15 +79,26 @@ void IconCache::setTheme(const QString &theme)
 
 QString IconCache::setThemeForDark(bool dark)
 {
-    const QString resolved = ThemeIconCache::resolveVariant(m_theme, dark);
+    const QString resolved = ThemeIconCache::resolveVariant(WacosIconStyle::baseTheme(m_theme), dark);
     setTheme(resolved);
     return m_theme;
 }
 
 QString IconCache::setThemeForStyle(const QString &style, bool dark)
 {
-    const QString resolved = ThemeIconCache::resolveStyle(m_theme, style, dark);
+    const QString resolved = ThemeIconCache::resolveStyle(WacosIconStyle::baseTheme(m_theme), style, dark);
     setTheme(resolved);
+    return m_theme;
+}
+
+QString IconCache::setThemeForStyleSource(const QString &style, bool dark, const QString &source, const QString &accent)
+{
+    const QString mode = style.trimmed().toLower();
+    if (source != QLatin1String("wacos") || (mode != QLatin1String("dark") && mode != QLatin1String("clear") && mode != QLatin1String("tinted")))
+        return setThemeForStyle(style, dark);
+    // WacOS restyles the default (light) icons of the base theme.
+    const QString base = ThemeIconCache::resolveVariant(WacosIconStyle::baseTheme(m_theme), false);
+    setTheme(WacosIconStyle::themeName(base, mode, dark, QColor(accent)));
     return m_theme;
 }
 

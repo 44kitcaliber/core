@@ -6,6 +6,7 @@
       "variant": "classic",
       "trafficLights": "liquid",
       "iconStyle": "default",
+      "iconStyleSource": "lerp",
       "accentMode": "multicolor",
       "highlightColor": "auto",
       "windowShadows": true,

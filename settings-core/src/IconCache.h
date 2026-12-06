@@ -30,6 +30,8 @@ public:
     Q_INVOKABLE void setTheme(const QString &theme);
     Q_INVOKABLE QString setThemeForDark(bool dark);
     Q_INVOKABLE QString setThemeForStyle(const QString &style, bool dark);
+    // source "wacos": dark, clear and tinted icons restyled with WacOS's pixel filters (WacosIconStyle).
+    Q_INVOKABLE QString setThemeForStyleSource(const QString &style, bool dark, const QString &source, const QString &accent);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void ensureClearThemes();
     int revision() const { return m_revision; }
