@@ -250,6 +250,12 @@
         "barBackgroundMode": {
           "enum": ["transparent", "solid"]
         },
+        "helpSearchStyle": {
+          "enum": ["lerp", "tahoe"]
+        },
+        "helpPointerStyle": {
+          "enum": ["lerp", "tahoe"]
+        },
         "barLogoMode": {
           "enum": [
             "lerp",

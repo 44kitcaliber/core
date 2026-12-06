@@ -71,6 +71,8 @@
       "spotlightWeb": true,
       "ccEnabled": true,
       "ccStyle": "tiles",
+      "helpSearchStyle": "lerp",
+      "helpPointerStyle": "lerp",
       "ccControls": [
         "wifi",
         "nowplaying",
