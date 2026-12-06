@@ -127,7 +127,9 @@ void TestDefaults::canonicalValuesAreStable()
     QCOMPARE(bar.value(QStringLiteral("centerNewWindows")).toBool(), true);
 
     const QVariantMap dock = Defaults::instance().section(QStringLiteral("dock"));
-    QCOMPARE(dock.value(QStringLiteral("iconSize")).toInt(), 48);
+    QCOMPARE(dock.value(QStringLiteral("iconSize")).toInt(), 52);
+    for (const auto *key : {"styleShader", "styleTint", "styleRim", "styleGeometry"})
+        QCOMPARE(dock.value(QString::fromLatin1(key)).toString(), QStringLiteral("lerp"));
     QCOMPARE(dock.value(QStringLiteral("hideMode")).toString(),
              QStringLiteral("smart"));
 

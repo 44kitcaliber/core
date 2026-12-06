@@ -483,6 +483,120 @@
           "min": 0,
           "max": 32
         },
+        "styleShader": {
+          "enum": [
+            "lerp",
+            "wacos",
+            "tahoe",
+            "custom"
+          ]
+        },
+        "styleTint": {
+          "enum": [
+            "lerp",
+            "wacos",
+            "tahoe",
+            "custom"
+          ]
+        },
+        "styleRim": {
+          "enum": [
+            "lerp",
+            "wacos",
+            "tahoe",
+            "custom"
+          ]
+        },
+        "styleGeometry": {
+          "enum": [
+            "lerp",
+            "wacos",
+            "tahoe",
+            "custom"
+          ]
+        },
+        "customBlur": {
+          "type": "number",
+          "min": 0,
+          "max": 40
+        },
+        "customThickness": {
+          "type": "number",
+          "min": 0,
+          "max": 120
+        },
+        "customBezel": {
+          "type": "number",
+          "min": 1,
+          "max": 60
+        },
+        "customDispersion": {
+          "type": "number",
+          "min": 0,
+          "max": 0.5
+        },
+        "customProfile": {
+          "enum": [
+            "convex",
+            "squircle"
+          ]
+        },
+        "customTint": {
+          "type": "number",
+          "min": -1,
+          "max": 1
+        },
+        "customTintColor": {
+          "type": "string"
+        },
+        "customSaturation": {
+          "type": "number",
+          "min": 0,
+          "max": 2
+        },
+        "customVeil": {
+          "type": "number",
+          "min": 0,
+          "max": 1
+        },
+        "customGrain": {
+          "type": "number",
+          "min": 0,
+          "max": 0.5
+        },
+        "customRim": {
+          "type": "number",
+          "min": 0,
+          "max": 2
+        },
+        "customOutline": {
+          "type": "number",
+          "min": 0,
+          "max": 1
+        },
+        "customHighlight": {
+          "type": "number",
+          "min": 0,
+          "max": 1
+        },
+        "customMenuBorder": {
+          "type": "bool"
+        },
+        "customPadH": {
+          "type": "number",
+          "min": 0,
+          "max": 40
+        },
+        "customPadTop": {
+          "type": "number",
+          "min": 0,
+          "max": 40
+        },
+        "customPadBottom": {
+          "type": "number",
+          "min": 0,
+          "max": 40
+        },
         "hideDelay": {
           "type": "number",
           "min": 0,
