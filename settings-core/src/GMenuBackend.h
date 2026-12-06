@@ -13,7 +13,8 @@
 
 // GMenuModel client: menus from org.gtk.Menus at menubarPath (and the legacy
 // appMenuPath, shown first as `appMenuLabel`), actions from org.gtk.Actions at
-// applicationPath ("app.") and windowPath ("win.").
+// applicationPath ("app."), windowPath ("win.") and menubarPath ("unity.", where
+// appmenu-gtk-module exports a GtkMenuBar's actions next to its menu model).
 class GMenuBackend : public AppMenuBackend
 {
     Q_OBJECT
@@ -31,7 +32,9 @@ public:
 
     void start() override;
     void activate(const QVariant &ref) override;
-    void aboutToShow(const QVariant &) override { }
+    // Sets the item's "submenu-action" state to true, which makes appmenu-gtk-module emit
+    // GtkMenu::show so lazily filled menus (SWT, Eclipse) build their entries.
+    void aboutToShow(const QVariant &ref) override;
 
     struct Action {
         bool enabled = true;
@@ -63,6 +66,8 @@ private:
     void schedulePublish() { m_publishTimer.start(); }
     void publishNow();
     QString pathFor(const QString &prefix) const;
+    QStringList prefixesFor(const QString &path) const;
+    static void applyActionsChanged(Actions &actions, const QList<QVariant> &args);
 
     QString m_service;
     Paths m_paths;

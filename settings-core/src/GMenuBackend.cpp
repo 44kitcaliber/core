@@ -122,12 +122,17 @@ struct Builder {
         else if (hiddenWhen == QLatin1String("macos-menubar"))
             node.visible = false;
 
+        QVariantMap ref;
         if (!name.isEmpty()) {
-            QVariantMap ref{ { QStringLiteral("action"), name } };
+            ref.insert(QStringLiteral("action"), name);
             if (hasTarget)
                 ref.insert(QStringLiteral("target"), target);
-            node.ref = ref;
         }
+        const QString submenuAction = item.value(QStringLiteral("submenu-action")).toString();
+        if (node.submenu && !submenuAction.isEmpty())
+            ref.insert(QStringLiteral("submenuAction"), submenuAction);
+        if (!ref.isEmpty())
+            node.ref = ref;
         return node;
     }
 
@@ -213,7 +218,19 @@ QString GMenuBackend::pathFor(const QString &prefix) const
         return m_paths.application;
     if (prefix == QLatin1String("win"))
         return m_paths.window;
+    if (prefix == QLatin1String("unity"))
+        return m_paths.menubar;
     return {};
+}
+
+QStringList GMenuBackend::prefixesFor(const QString &path) const
+{
+    QStringList out;
+    for (const QString &prefix : { QStringLiteral("app"), QStringLiteral("win"), QStringLiteral("unity") }) {
+        if (!path.isEmpty() && pathFor(prefix) == path)
+            out.append(prefix);
+    }
+    return out;
 }
 
 void GMenuBackend::start()
@@ -224,12 +241,16 @@ void GMenuBackend::start()
             bus.connect(m_service, source->path, kMenus, QStringLiteral("Changed"),
                         this, SLOT(onMenusChanged(QDBusMessage)));
     }
-    for (const QString &prefix : { QStringLiteral("app"), QStringLiteral("win") }) {
+    QSet<QString> watched;
+    for (const QString &prefix : { QStringLiteral("app"), QStringLiteral("win"), QStringLiteral("unity") }) {
         const QString path = pathFor(prefix);
         if (path.isEmpty())
             continue;
-        bus.connect(m_service, path, kActions, QStringLiteral("Changed"),
-                    this, SLOT(onActionsChanged(QDBusMessage)));
+        if (!watched.contains(path)) {
+            watched.insert(path);
+            bus.connect(m_service, path, kActions, QStringLiteral("Changed"),
+                        this, SLOT(onActionsChanged(QDBusMessage)));
+        }
         describe(prefix, path);
     }
     for (Source *source : { &m_menubar, &m_appMenu }) {
@@ -348,11 +369,17 @@ void GMenuBackend::onMenusChanged(const QDBusMessage &message)
 
 void GMenuBackend::onActionsChanged(const QDBusMessage &message)
 {
-    const QString prefix = message.path() == m_paths.application ? QStringLiteral("app") : QStringLiteral("win");
     const QList<QVariant> args = message.arguments();
     if (args.size() < 4)
         return;
-    Actions &actions = m_actions[prefix];
+    // One path can carry several prefixes (a GtkMenuBar's "unity." group may sit at the window path).
+    for (const QString &prefix : prefixesFor(message.path()))
+        applyActionsChanged(m_actions[prefix], args);
+    schedulePublish();
+}
+
+void GMenuBackend::applyActionsChanged(Actions &actions, const QList<QVariant> &args)
+{
     for (const QString &name : qdbus_cast<QStringList>(args.at(0)))
         actions.remove(name);
     const QMap<QString, bool> enabled = qdbus_cast<QMap<QString, bool>>(args.at(1));
@@ -368,7 +395,6 @@ void GMenuBackend::onActionsChanged(const QDBusMessage &message)
         }
     }
     readDescriptions(args.at(3).value<QDBusArgument>(), actions);
-    schedulePublish();
 }
 
 void GMenuBackend::publishNow()
@@ -403,5 +429,17 @@ void GMenuBackend::activate(const QVariant &ref)
         parameter << map.value(QStringLiteral("target"));
     QDBusMessage message = QDBusMessage::createMethodCall(m_service, path, kActions, QStringLiteral("Activate"));
     message << full.mid(dot + 1) << QVariant::fromValue(parameter) << QVariantMap();
+    QDBusConnection::sessionBus().call(message, QDBus::NoBlock);
+}
+
+void GMenuBackend::aboutToShow(const QVariant &ref)
+{
+    const QString full = ref.toMap().value(QStringLiteral("submenuAction")).toString();
+    const qsizetype dot = full.indexOf(QLatin1Char('.'));
+    const QString path = dot > 0 ? pathFor(full.left(dot)) : QString();
+    if (path.isEmpty())
+        return;
+    QDBusMessage message = QDBusMessage::createMethodCall(m_service, path, kActions, QStringLiteral("SetState"));
+    message << full.mid(dot + 1) << QVariant::fromValue(QDBusVariant(true)) << QVariantMap();
     QDBusConnection::sessionBus().call(message, QDBus::NoBlock);
 }

@@ -194,6 +194,7 @@ public:
     QList<QList<uint>> started;
     QList<QList<uint>> ended;
     QList<QStringList> activations;
+    QList<QStringList> states;
 
     QString introspect(const QString &) const override { return {}; }
     bool handleMessage(const QDBusMessage &m, const QDBusConnection &c) override
@@ -216,6 +217,9 @@ public:
             for (const QVariant &p : qdbus_cast<QVariantList>(args.at(1)))
                 call << p.toString();
             activations.append(call);
+            c.send(m.createReply());
+        } else if (m.interface() == QLatin1String("org.gtk.Actions") && m.member() == QLatin1String("SetState")) {
+            states.append({ m.path(), args.at(0).toString(), qvariant_cast<QDBusVariant>(args.at(1)).variant().toString() });
             c.send(m.createReply());
         } else {
             return false;
@@ -670,6 +674,54 @@ private slots:
         QCOMPARE(ended, (QList<uint>{ 0, 1 }));
         client.unregisterObject(QStringLiteral("/org/test"), QDBusConnection::UnregisterTree);
         release(client, QStringLiteral("gtk-app"));
+    }
+
+    // appmenu-gtk-module (SWT apps such as DBeaver): "unity." actions live at the menubar path, and
+    // submenus fill when their "submenu-action" state is set.
+    void gmenuGtkModule()
+    {
+        if (!haveBus())
+            QSKIP("no session bus");
+        QDBusConnection client = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("gtk-module"));
+        auto item = [](std::initializer_list<std::pair<const QString, QVariant>> values) { return QVariantMap(values); };
+        const QString path = QStringLiteral("/org/appmenu/gtk/window/menus/menubar/0");
+        FakeGtkExporter fake;
+        fake.groups.insert(0, {
+            { 0, 0, { item({ { QStringLiteral("label"), QStringLiteral("_File") }, { QStringLiteral(":submenu"), link(0, 1) },
+                             { QStringLiteral("action"), QStringLiteral("unity.file") },
+                             { QStringLiteral("submenu-action"), QStringLiteral("unity.sub0") } }) } },
+            { 0, 1, { item({ { QStringLiteral("label"), QStringLiteral("_Save") }, { QStringLiteral("action"), QStringLiteral("unity.save") } }),
+                      item({ { QStringLiteral("label"), QStringLiteral("Print") }, { QStringLiteral("action"), QStringLiteral("unity.print") } }) } },
+        });
+        fake.actions.insert(path, {
+            { QStringLiteral("file"), { true, QDBusSignature(QString()), {} } },
+            { QStringLiteral("save"), { true, QDBusSignature(QString()), {} } },
+            { QStringLiteral("print"), { false, QDBusSignature(QString()), {} } },
+            { QStringLiteral("sub0"), { true, QDBusSignature(QString()), { false } } },
+        });
+        QVERIFY(client.registerVirtualObject(path, &fake));
+
+        auto model = std::make_unique<AppMenuModel>();
+        model->setType(QStringLiteral("gmenu"));
+        model->setService(client.baseService());
+        model->setMenubarPath(path);
+        QTRY_COMPARE(model->count(), 1);
+        AppMenuItem *file = at(model->items(), 0);
+        QTRY_COMPARE(file->count(), 2);
+        QTRY_VERIFY(file->isEnabled());
+        QTRY_VERIFY(at(file->childItems(), 0)->isEnabled());
+        QVERIFY(!at(file->childItems(), 1)->isEnabled());
+
+        file->aboutToShow();
+        QTRY_COMPARE(fake.states.size(), 1);
+        QCOMPARE(fake.states.first(), (QStringList{ path, QStringLiteral("sub0"), QStringLiteral("true") }));
+        at(file->childItems(), 0)->activate();
+        QTRY_COMPARE(fake.activations.size(), 1);
+        QCOMPARE(fake.activations.first(), (QStringList{ path, QStringLiteral("save") }));
+
+        model.reset();
+        client.unregisterObject(path);
+        release(client, QStringLiteral("gtk-module"));
     }
 
     void gmenuLegacyAppMenu()
