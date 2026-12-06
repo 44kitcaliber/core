@@ -127,6 +127,7 @@
       "nightOn": false,
       "keepAwake": false,
       "uiSounds": true,
+      "uiSoundStyle": "lerp",
       "gamingMode": false,
       "gamingAuto": true,
       "lockArtBackground": true,

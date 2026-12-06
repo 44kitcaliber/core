@@ -271,6 +271,9 @@
         "trayIconStyle": {
           "enum": ["lerp", "wacos"]
         },
+        "uiSoundStyle": {
+          "enum": ["lerp", "macos"]
+        },
         "clockHighlightStyle": {
           "enum": ["lerp", "wacos"]
         },

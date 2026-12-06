@@ -10,22 +10,35 @@ QtObject {
     readonly property string repoBin: Paths.fromFileUrl(Qt.resolvedUrl("../../bin")).replace(/\/$/, "")
     readonly property string soundDir: Paths.data("sounds/lerp")
     property var soundLast: ({})
+    // bar.uiSoundStyle "macos": the owner's own macOS sound files, named as in
+    // WacOS's sons/mac folder. Apple's sounds are not redistributable, so none
+    // ship with Lerp; a missing file falls back to the Lerp sound.
+    readonly property string macSoundDir: Paths.data("sounds/macos")
+    readonly property var macSounds: ({
+        glass: "notificacao", shutter: "Screen_Capture", tink: "Tink",
+        pop: "Pop", trash: "move_to_trash", charge: "PowerChime"
+    })
 
     function sh(cmd) {
         Quickshell.execDetached(["sh", "-c", cmd]);
     }
 
-    function playSound(name, vol) {
+    // macName picks the macOS file when one Lerp sound covers several macOS ones (trash: move vs empty).
+    function playSound(name, vol, macName) {
         if (Settings.bar && Settings.bar.uiSounds === false) return;
         var now = Date.now();
         var last = soundLast[name] || 0;
         if (now - last < 90) return;
         soundLast[name] = now;
-        Quickshell.execDetached([
-            "pw-play",
-            "--volume=" + (vol === undefined ? 0.8 : vol),
-            soundDir + "/" + name + ".wav"
-        ]);
+        var volume = "--volume=" + (vol === undefined ? 0.8 : vol);
+        var lerpFile = soundDir + "/" + name + ".wav";
+        var mac = Settings.bar && Settings.bar.uiSoundStyle === "macos" ? (macName || macSounds[name] || "") : "";
+        if (mac === "") {
+            Quickshell.execDetached(["pw-play", volume, lerpFile]);
+            return;
+        }
+        Quickshell.execDetached(["sh", "-c", 'f="$1"; [ -f "$f" ] || f="$2"; exec pw-play "$3" "$f"',
+            "sh", macSoundDir + "/" + mac + ".wav", lerpFile, volume]);
     }
 
     function toolCommand(name, args) {
