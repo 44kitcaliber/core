@@ -34,6 +34,10 @@ QtObject {
             return follow
         return frostMenuTint >= 0 ? frostMenuTint : (dark ? Math.max(follow, 0.55) : follow)
     }
+    // Per-shape compositor tint for Frost menus (lerp-blur-v1 set_material); -1 keeps the global Tint.
+    function menuMaterialTint(follow, dark) {
+        return mode === "frost" ? menuTint(follow, dark) : -1
+    }
     readonly property real liquid: mode === "liquid" ? setting("liquid") : 0
     readonly property real rim: setting("rim")
     readonly property real grain: setting("grain")
@@ -98,11 +102,6 @@ QtObject {
     readonly property real nativeThickness: Math.min(64, 24 * 1.6 * liquid)
     readonly property real nativeSaturation: nativeLiquid ? 1.25 : 1.0
     readonly property real nativeTint: opacity
-    // Analytical shapes get the compositor tint (nativeTint); a surface asking for more tint
-    // tops it up with an overlay of this alpha, so 1-(1-base)(1-alpha) == target.
-    function tintTopUp(target) {
-        return target > nativeTint ? (target - nativeTint) / Math.max(0.01, 1 - nativeTint) : 0
-    }
 
     readonly property string tintColor: typeof cfg.tintColor === "string" ? cfg.tintColor : "auto"
     // Graphite (#17171a) and white (#f7f7f9) track dark/light mode like "auto".
