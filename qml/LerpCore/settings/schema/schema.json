@@ -468,6 +468,9 @@
             "never"
           ]
         },
+        "desktopMenuStyle": {
+          "enum": ["lerp", "tahoe"]
+        },
         "desktopIconSize": {
           "type": "number",
           "min": 32,

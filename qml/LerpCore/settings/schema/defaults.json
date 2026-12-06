@@ -173,6 +173,7 @@
       "settingsEnabled": true,
       "desktopIcons": true,
       "desktopIconSize": 64,
+      "desktopMenuStyle": "lerp",
       "iconSize": 52,
       "magnification": 1.7,
       "magnificationEnabled": true,
