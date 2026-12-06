@@ -29,6 +29,7 @@ public:
     Q_INVOKABLE bool rename(const QString &oldPath, const QString &name);
     Q_INVOKABLE bool combine(const QString &first, const QString &second);
     Q_INVOKABLE bool moveInto(const QStringList &paths, const QString &folder);
+    Q_INVOKABLE bool copyInto(const QStringList &paths, const QString &folder);
     Q_INVOKABLE QString desktopIcon(const QString &path) const;
 
 signals:

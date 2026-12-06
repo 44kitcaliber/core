@@ -97,6 +97,8 @@ qt_add_qml_module(lerpfiles
         src/ThemeIconCache.h
         src/IconCache.cpp
         src/IconCache.h
+        src/FileDrag.cpp
+        src/FileDrag.h
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/LerpFiles"
 )
 target_include_directories(lerpfiles PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -305,6 +307,14 @@ if(SETTINGSCORE_BUILD_TESTS)
     target_include_directories(tst_desktop_files PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_test(NAME tst_desktop_files COMMAND tst_desktop_files)
     set_tests_properties(tst_desktop_files PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 30)
+
+    add_executable(tst_filedrag tests/tst_filedrag.cpp)
+    target_link_libraries(tst_filedrag PRIVATE lerpfiles Qt6::Gui Qt6::Qml Qt6::Test)
+    target_include_directories(tst_filedrag PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_test(NAME tst_filedrag COMMAND tst_filedrag)
+    set_tests_properties(tst_filedrag PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 30)
 

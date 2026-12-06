@@ -156,10 +156,46 @@ bool DesktopFiles::moveInto(const QStringList &paths, const QString &folder)
         return false;
     for (const QString &path : paths) {
         const QFileInfo info(path);
-        if (info.absoluteFilePath() == destination.absoluteFilePath())
+        if (info.absoluteFilePath() == destination.absoluteFilePath()
+            || info.absolutePath() == destination.absoluteFilePath())
             continue;
         const QString target = folder + QLatin1Char('/') + info.fileName();
         if (!FileUtils::movePath(path, target)) {
+            refresh();
+            return false;
+        }
+    }
+    refresh();
+    return true;
+}
+
+bool DesktopFiles::copyInto(const QStringList &paths, const QString &folder)
+{
+    const QFileInfo destination(folder);
+    if (!destination.isDir())
+        return false;
+    for (const QString &path : paths) {
+        const QFileInfo info(path);
+        if (!info.exists() && !info.isSymLink())
+            continue;
+        if (info.absoluteFilePath() == destination.absoluteFilePath())
+            continue;
+        QString name = info.fileName();
+        QString target = folder + QLatin1Char('/') + name;
+        if (QFileInfo::exists(target) || QFileInfo(target).isSymLink()) {
+            const QString base = info.isDir() ? name : info.completeBaseName();
+            const QString ext = (!info.isDir() && !info.suffix().isEmpty())
+                ? QLatin1Char('.') + info.suffix() : QString();
+            for (int n = 1; n < 1000; ++n) {
+                const QString cand = (n == 1)
+                    ? QStringLiteral("%1 copy%2").arg(base, ext)
+                    : QStringLiteral("%1 copy %2%3").arg(base).arg(n).arg(ext);
+                target = folder + QLatin1Char('/') + cand;
+                if (!QFileInfo::exists(target) && !QFileInfo(target).isSymLink())
+                    break;
+            }
+        }
+        if (!FileUtils::copyPath(path, target)) {
             refresh();
             return false;
         }

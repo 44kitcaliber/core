@@ -46,6 +46,28 @@ bool movePath(const QString &source, const QString &target)
     return QFile::copy(source, target) && QFile::remove(source);
 }
 
+bool copyPath(const QString &source, const QString &target)
+{
+    const QFileInfo info(source);
+    if (!info.exists() && !info.isSymLink())
+        return false;
+    if (info.isSymLink())
+        return QFile::link(info.symLinkTarget(), target);
+    if (info.isDir()) {
+        if (!QDir().mkpath(target))
+            return false;
+        const QDir dir(source);
+        const QStringList entries = dir.entryList(QDir::AllEntries | QDir::Hidden
+                                                  | QDir::System | QDir::NoDotAndDotDot);
+        for (const QString &entry : entries) {
+            if (!copyPath(dir.filePath(entry), target + QLatin1Char('/') + entry))
+                return false;
+        }
+        return true;
+    }
+    return QFile::copy(source, target);
+}
+
 bool savePngAtomic(const QImage &image, const QString &targetPath, QString *error)
 {
     const QString dir = QFileInfo(targetPath).absolutePath();
