@@ -77,6 +77,8 @@
       "notifCardStyle": "lerp",
       "notifClearStyle": "lerp",
       "notifWidgets": [],
+      "trayIconStyle": "lerp",
+      "clockHighlightStyle": "lerp",
       "ccControls": [
         "wifi",
         "nowplaying",

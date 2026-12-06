@@ -265,6 +265,12 @@
         "notifClearStyle": {
           "enum": ["lerp", "wacos"]
         },
+        "trayIconStyle": {
+          "enum": ["lerp", "wacos"]
+        },
+        "clockHighlightStyle": {
+          "enum": ["lerp", "wacos"]
+        },
         "barLogoMode": {
           "enum": [
             "lerp",
