@@ -74,6 +74,9 @@
       "helpSearchStyle": "lerp",
       "helpPointerStyle": "lerp",
       "menuLabelInset": "tahoe",
+      "notifCardStyle": "lerp",
+      "notifClearStyle": "lerp",
+      "notifWidgets": [],
       "ccControls": [
         "wifi",
         "nowplaying",

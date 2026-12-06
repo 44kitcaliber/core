@@ -259,6 +259,12 @@
         "menuLabelInset": {
           "enum": ["tahoe", "lerp"]
         },
+        "notifCardStyle": {
+          "enum": ["lerp", "wacos"]
+        },
+        "notifClearStyle": {
+          "enum": ["lerp", "wacos"]
+        },
         "barLogoMode": {
           "enum": [
             "lerp",
