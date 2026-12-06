@@ -256,6 +256,9 @@
         "helpPointerStyle": {
           "enum": ["lerp", "tahoe"]
         },
+        "menuLabelInset": {
+          "enum": ["tahoe", "lerp"]
+        },
         "barLogoMode": {
           "enum": [
             "lerp",

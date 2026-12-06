@@ -73,6 +73,7 @@
       "ccStyle": "tiles",
       "helpSearchStyle": "lerp",
       "helpPointerStyle": "lerp",
+      "menuLabelInset": "tahoe",
       "ccControls": [
         "wifi",
         "nowplaying",
