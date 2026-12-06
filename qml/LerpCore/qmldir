@@ -60,3 +60,4 @@ ToneMap 1.0 lib/ToneMap.js
 Recording 1.0 lib/Recording.js
 I18n 1.0 lib/I18n.js
 DockStyle 1.0 lib/DockStyle.js
+GlassStyle 1.0 lib/GlassStyle.js

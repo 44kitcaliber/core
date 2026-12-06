@@ -60,6 +60,7 @@ private slots:
     void glassNumberWriteRejectsBool();
     void readOnlyLoadMigratesWithoutWriting();
     void dockStylePatchesReachConfig();
+    void glassStylePresetsReachConfig();
 };
 
 void TestStore::missingFileUsesDefaultsAndDoesNotWrite()
@@ -730,6 +731,49 @@ void TestStore::dockStylePatchesReachConfig()
                                  .value(QStringLiteral("dock")).toObject();
     QCOMPARE(dock.value(QStringLiteral("styleGeometry")).toString(), QStringLiteral("custom"));
     QCOMPARE(dock.value(QStringLiteral("styleShader")).toString(), QStringLiteral("custom"));
+}
+
+// The Liquid Glass sheet's preset menu writes GlassStyle.presetPatch values one key at a time.
+// Each must pass the glass schema, and the stored result must read back as that preset.
+void TestStore::glassStylePresetsReachConfig()
+{
+    StoreFixture fixture;
+    QVERIFY(fixture.isValid());
+
+    QFile js(QStringLiteral(SETTINGSCORE_SOURCE_DIR "/../qml/LerpCore/lib/GlassStyle.js"));
+    QVERIFY(js.open(QIODevice::ReadOnly));
+    QString code = QString::fromUtf8(js.readAll());
+    code.replace(QStringLiteral(".pragma library"), QString());
+    QJSEngine engine;
+    const QJSValue loaded = engine.evaluate(code, js.fileName());
+    QVERIFY2(!loaded.isError(), qPrintable(loaded.toString()));
+    const QJSValue presets = engine.globalObject().property(QStringLiteral("PRESETS"));
+    QVERIFY(presets.isArray());
+
+    SettingsStore store;
+    QCOMPARE(engine.globalObject().property(QStringLiteral("current"))
+                 .call({engine.toScriptValue(store.glass())}).toString(),
+             QStringLiteral("lerp"));
+    const int n = presets.property(QStringLiteral("length")).toInt();
+    for (int i = 0; i < n; ++i) {
+        const QJSValue name = presets.property(i);
+        const QVariantMap values = engine.globalObject().property(QStringLiteral("presetPatch"))
+                                       .call({name}).toVariant().toMap();
+        QVERIFY(!values.isEmpty());
+        for (auto it = values.cbegin(); it != values.cend(); ++it)
+            QVERIFY2(store.set(QStringLiteral("glass"), it.key(), it.value()),
+                     qPrintable(QStringLiteral("glass.%1 = %2 rejected").arg(it.key(), it.value().toString())));
+        QCOMPARE(engine.globalObject().property(QStringLiteral("current"))
+                     .call({engine.toScriptValue(store.glass())}).toString(),
+                 name.toString());
+    }
+    QCOMPARE(diagnosticsWithCode(store, QStringLiteral("unknown-key")).size(), 0);
+    store.flush();
+    QFile file(fixture.configPath());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject glass = QJsonDocument::fromJson(file.readAll()).object()
+                                  .value(QStringLiteral("glass")).toObject();
+    QCOMPARE(glass.value(QStringLiteral("frostMenuTint")).toDouble(), -1.0);
 }
 
 QTEST_GUILESS_MAIN(TestStore)
