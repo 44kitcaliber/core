@@ -14,6 +14,10 @@ Item {
     readonly property bool showDate: host ? !!host.showDate : false
     readonly property bool showSeconds: host ? !!host.showSeconds : false
     readonly property bool calendarOpen: host ? (!!host.notificationsOpen || !!host.calendarOpen) : false
+    // bar.clockHighlightStyle (via the host): "lerp" fills the open item with the accent; "wacos" uses
+    // WacOS's clear glass capsule (white 0.24 / 0.55 with a 0.8 px white rim) and keeps the text colour.
+    readonly property bool glassHighlight: host ? host.clockHighlightStyle === "wacos" : false
+    readonly property bool barDark: root.barPalette ? root.barPalette.dark !== false : true
     property string customFormat: ""
 
     function refreshFormat() {
@@ -62,18 +66,31 @@ Item {
         width: parent.width - 2
         height: 24
         radius: 12
-        color: root.calendarOpen
+        color: root.calendarOpen && root.glassHighlight
+            ? Qt.rgba(1, 1, 1, root.barDark ? 0.24 : 0.55)
+            : root.calendarOpen
             ? (root.barPalette && root.barPalette.accent ? root.barPalette.accent : Theme.colors.accent)
             : (clockMa.containsMouse
                 ? (root.barPalette && root.barPalette.hover ? root.barPalette.hover : Theme.colors.hover)
                 : "transparent")
     }
 
+    Rectangle {
+        visible: root.calendarOpen && root.glassHighlight
+        anchors.centerIn: parent
+        width: parent.width - 3
+        height: 23
+        radius: 11.5
+        color: "transparent"
+        border.width: 0.8
+        border.color: Qt.rgba(1, 1, 1, root.barDark ? 0.18 : 0.45)
+    }
+
     Text {
         id: label
         anchors.centerIn: parent
         text: root.clockText
-        color: root.calendarOpen ? "#FFFFFF" : (root.barPalette && root.barPalette.fg ? root.barPalette.fg : Theme.colors.text)
+        color: root.calendarOpen && !root.glassHighlight ? "#FFFFFF" : (root.barPalette && root.barPalette.fg ? root.barPalette.fg : Theme.colors.text)
         opacity: 1.0
         font.family: Theme.fontForWeight(Font.Normal, root.barPalette && root.barPalette.fam ? root.barPalette.fam : Theme.fontFamily)
         font.pixelSize: 13
