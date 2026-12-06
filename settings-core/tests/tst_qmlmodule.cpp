@@ -178,7 +178,7 @@ void TestQmlModule::facadeIsImportable()
     QCOMPARE(object->property("glassMode").toString(), QStringLiteral("liquid"));
     QCOMPARE(object->property("blurOn").toBool(), true);
     QCOMPARE(object->property("defaultHeight").toInt(), 28);
-    QCOMPARE(object->property("dockIconSize").toInt(), 52);
+    QCOMPARE(object->property("dockIconSize").toInt(), 48);
     QCOMPARE(object->property("screenHeight").toInt(), 28);
 
     QVariant result;
