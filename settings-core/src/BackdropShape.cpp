@@ -40,6 +40,11 @@ struct SampledShape {
     double rim = -1.0;
     double grain = -1.0;
     double bezel = -1.0;
+    // set_lens arguments; -1 / profile 0 inherit
+    double blur = -1.0;
+    double thickness = -1.0;
+    double dispersion = -1.0;
+    quint32 profile = 0;
 
     bool operator==(const SampledShape &o) const
     {
@@ -54,7 +59,11 @@ struct SampledShape {
             && approxEq(saturation, o.saturation)
             && approxEq(rim, o.rim)
             && approxEq(grain, o.grain)
-            && approxEq(bezel, o.bezel);
+            && approxEq(bezel, o.bezel)
+            && approxEq(blur, o.blur)
+            && approxEq(thickness, o.thickness)
+            && approxEq(dispersion, o.dispersion)
+            && profile == o.profile;
     }
 };
 
@@ -338,6 +347,10 @@ private:
             sh.rim = shape->rim();
             sh.grain = shape->grain();
             sh.bezel = shape->bezel() >= 0.0 ? shape->bezel() * scaleAvg : -1.0;
+            sh.blur = shape->blur() >= 0.0 ? shape->blur() * scaleAvg : -1.0;
+            sh.thickness = shape->thickness() >= 0.0 ? shape->thickness() * scaleAvg : -1.0;
+            sh.dispersion = shape->dispersion();
+            sh.profile = shape->profileCode();
             sh.x = sceneRect.x();
             sh.y = sceneRect.y();
             sh.width = sceneRect.width();
@@ -398,6 +411,7 @@ private:
         lerp_blur_surface_v1_set_strength(m_blurSurface, wl_fixed_from_double(resolvedStrength));
         lerp_blur_surface_v1_clear_shapes(m_blurSurface);
         const bool material = lerp_blur_surface_v1_get_version(m_blurSurface) >= LERP_BLUR_SURFACE_V1_SET_MATERIAL_SINCE_VERSION;
+        const bool lens = lerp_blur_surface_v1_get_version(m_blurSurface) >= LERP_BLUR_SURFACE_V1_SET_LENS_SINCE_VERSION;
         for (const SampledShape &sh : current) {
             if (material) {
                 lerp_blur_surface_v1_set_material(
@@ -408,6 +422,14 @@ private:
                     wl_fixed_from_double(sh.rim),
                     wl_fixed_from_double(sh.grain),
                     wl_fixed_from_double(sh.bezel));
+            }
+            if (lens) {
+                lerp_blur_surface_v1_set_lens(
+                    m_blurSurface,
+                    wl_fixed_from_double(sh.blur),
+                    wl_fixed_from_double(sh.thickness),
+                    wl_fixed_from_double(sh.dispersion),
+                    sh.profile);
             }
             lerp_blur_surface_v1_add_shape(
                 m_blurSurface,
@@ -481,6 +503,23 @@ void BackdropShape::setSaturation(qreal value) { setMaterialValue(m_saturation, 
 void BackdropShape::setRim(qreal value) { setMaterialValue(m_rim, value); }
 void BackdropShape::setGrain(qreal value) { setMaterialValue(m_grain, value); }
 void BackdropShape::setBezel(qreal value) { setMaterialValue(m_bezel, value); }
+void BackdropShape::setBlur(qreal value) { setMaterialValue(m_blur, value); }
+void BackdropShape::setThickness(qreal value) { setMaterialValue(m_thickness, value); }
+void BackdropShape::setDispersion(qreal value) { setMaterialValue(m_dispersion, value); }
+
+void BackdropShape::setProfile(const QString &name)
+{
+    // Codes follow lerp_blur_surface_v1.profile; unknown names inherit.
+    const QString n = name.trimmed().toLower();
+    const quint32 code = n == QLatin1String("convex") ? 1u : (n == QLatin1String("squircle") ? 2u : 0u);
+    const QString canonical = code == 1u ? QStringLiteral("convex") : (code == 2u ? QStringLiteral("squircle") : QStringLiteral("inherit"));
+    if (canonical == m_profile)
+        return;
+    m_profile = canonical;
+    m_profileCode = code;
+    notifyHostDirty();
+    emit materialChanged();
+}
 
 void BackdropShape::setTintColor(const QColor &value)
 {

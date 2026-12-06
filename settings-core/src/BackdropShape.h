@@ -26,6 +26,12 @@ class BackdropShape : public QQuickItem
     Q_PROPERTY(qreal rim READ rim WRITE setRim NOTIFY materialChanged)
     Q_PROPERTY(qreal grain READ grain WRITE setGrain NOTIFY materialChanged)
     Q_PROPERTY(qreal bezel READ bezel WRITE setBezel NOTIFY materialChanged)
+    // Lens overrides (lerp-blur-v1 v2 set_lens), in item pixels like bezel; negative inherits.
+    // profile: "inherit", "convex" or "squircle".
+    Q_PROPERTY(qreal blur READ blur WRITE setBlur NOTIFY materialChanged)
+    Q_PROPERTY(qreal thickness READ thickness WRITE setThickness NOTIFY materialChanged)
+    Q_PROPERTY(qreal dispersion READ dispersion WRITE setDispersion NOTIFY materialChanged)
+    Q_PROPERTY(QString profile READ profile WRITE setProfile NOTIFY materialChanged)
     Q_PROPERTY(bool materialSupported READ materialSupported CONSTANT)
 
 public:
@@ -62,6 +68,15 @@ public:
     void setGrain(qreal value);
     qreal bezel() const { return m_bezel; }
     void setBezel(qreal value);
+    qreal blur() const { return m_blur; }
+    void setBlur(qreal value);
+    qreal thickness() const { return m_thickness; }
+    void setThickness(qreal value);
+    qreal dispersion() const { return m_dispersion; }
+    void setDispersion(qreal value);
+    QString profile() const { return m_profile; }
+    void setProfile(const QString &name);
+    quint32 profileCode() const { return m_profileCode; }
 
 signals:
     void activeChanged();
@@ -91,5 +106,10 @@ private:
     qreal m_rim = -1.0;
     qreal m_grain = -1.0;
     qreal m_bezel = -1.0;
+    qreal m_blur = -1.0;
+    qreal m_thickness = -1.0;
+    qreal m_dispersion = -1.0;
+    QString m_profile = QStringLiteral("inherit");
+    quint32 m_profileCode = 0;
     QPointer<QQuickWindow> m_registeredWindow;
 };

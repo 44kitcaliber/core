@@ -977,6 +977,23 @@ void TestSystem::backdropShapeOffscreenAndProperties()
     shape.setSaturation(1.8);
     shape.setSaturation(1.8);
     QCOMPARE(materialSpy.count(), 5);
+
+    // Lens overrides follow the same rules; profile names normalise to inherit / convex / squircle.
+    QCOMPARE(shape.blur(), -1.0);
+    QCOMPARE(shape.profile(), QStringLiteral("inherit"));
+    shape.setBlur(6.0);
+    shape.setThickness(53.0);
+    shape.setDispersion(0.1);
+    shape.setProfile(QStringLiteral("Squircle"));
+    QCOMPARE(shape.profile(), QStringLiteral("squircle"));
+    QCOMPARE(shape.profileCode(), 2u);
+    shape.setProfile(QStringLiteral("squircle"));
+    shape.setProfile(QStringLiteral("bogus"));
+    QCOMPARE(shape.profile(), QStringLiteral("inherit"));
+    QCOMPARE(shape.profileCode(), 0u);
+    shape.setThickness(-3.0);
+    QCOMPARE(shape.thickness(), -1.0);
+    QCOMPARE(materialSpy.count(), 11);
     if (QGuiApplication::platformName() == QLatin1String("offscreen"))
         QVERIFY(!shape.materialSupported());
 }
