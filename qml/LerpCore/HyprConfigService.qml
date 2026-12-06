@@ -55,13 +55,13 @@ Scope {
     // Complete shadow spec for the current preset, so switching presets never leaves values behind.
     function shadowSpec() {
         var lerp = { gaussian: false, range: 18, power: 2, offset: [0, 4], color: "00000038",
-                     rangeInactive: 18, offsetInactive: [0, 4], colorInactive: "00000038", rim: windowRim, rimColor: "33ffffff" };
+                     rangeInactive: 18, offsetInactive: [0, 4], colorInactive: "00000038", rim: windowRim, rimColor: "ffffff33", rimColorInactive: "ffffff1f" };
         if (shadowPreset === "tahoe") {
             // Gaussian fit: active σ 19.4, dy 18, α 0.39 light / 0.69 dark; inactive σ 11.5, dy 8,
             // α 0.24 / 0.43. hyprlerp's gaussian uses σ = range / 3. 1 px rim on all edges (+42 in dark).
             return { gaussian: true, range: 58, power: 2, offset: [0, 18], color: darkMode ? "000000b0" : "00000063",
                      rangeInactive: 35, offsetInactive: [0, 8], colorInactive: darkMode ? "0000006e" : "0000003d",
-                     rim: windowRim, rimColor: "33ffffff" };
+                     rim: windowRim, rimColor: "ffffff33", rimColorInactive: "ffffff1f" };
         }
         if (shadowPreset === "custom") {
             var inactive = shadowInactiveSize >= 0 ? shadowInactiveSize : shadowSize;
@@ -143,7 +143,7 @@ Scope {
             + ", color = \"rgba(" + s.color + ")\", color_inactive = \"rgba(" + s.colorInactive + ")\" } } }); "
             + "pcall(hl.config, { decoration = { shadow = { gaussian = " + b(s.gaussian)
             + ", range_inactive = " + s.rangeInactive + ", offset_inactive = " + v2(s.offsetInactive)
-            + " }, rim = { enabled = " + b(s.rim) + ", color = \"rgba(" + s.rimColor + ")\" } } }); "
+            + " }, rim = { enabled = " + b(s.rim) + ", color = \"rgba(" + s.rimColor + ")\", color_inactive = \"rgba(" + s.rimColorInactive + ")\" } } }); "
             + "hl.config({ general = { border_size = 1, [\"col.active_border\"] = \"rgba(" + outline[0] + ")\", [\"col.inactive_border\"] = \"rgba(" + outline[1] + ")\" } })");
     }
 
