@@ -960,6 +960,25 @@ void TestSystem::backdropShapeOffscreenAndProperties()
     shape.setStrength(-0.2);
     QCOMPARE(shape.strength(), 0.0);
     QCOMPARE(strengthSpy.count(), 2);
+
+    // Material overrides default to "inherit" and normalise negative / transparent values.
+    QSignalSpy materialSpy(&shape, &BackdropShape::materialChanged);
+    QCOMPARE(shape.tint(), -1.0);
+    QVERIFY(!shape.tintColor().isValid());
+    QCOMPARE(shape.saturation(), -1.0);
+    shape.setTint(0.39);
+    QCOMPARE(shape.tint(), 0.39);
+    shape.setTint(-0.5);
+    QCOMPARE(shape.tint(), -1.0);
+    shape.setTintColor(QColor::fromRgbF(0.28, 0.28, 0.29));
+    QVERIFY(shape.tintColor().isValid());
+    shape.setTintColor(QColor(0, 0, 0, 0));
+    QVERIFY(!shape.tintColor().isValid());
+    shape.setSaturation(1.8);
+    shape.setSaturation(1.8);
+    QCOMPARE(materialSpy.count(), 5);
+    if (QGuiApplication::platformName() == QLatin1String("offscreen"))
+        QVERIFY(!shape.materialSupported());
 }
 
 QTEST_MAIN(TestSystem)

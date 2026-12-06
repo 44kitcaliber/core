@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -17,6 +18,15 @@ class BackdropShape : public QQuickItem
     Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged)
     Q_PROPERTY(QString variant READ variant WRITE setVariant NOTIFY variantChanged)
     Q_PROPERTY(qreal strength READ strength WRITE setStrength NOTIFY strengthChanged)
+    // Material overrides (lerp-blur-v1 v2 set_material). Negative numbers and an invalid or
+    // transparent tintColor inherit the compositor's decoration:lerp_liquid values.
+    Q_PROPERTY(qreal tint READ tint WRITE setTint NOTIFY materialChanged)
+    Q_PROPERTY(QColor tintColor READ tintColor WRITE setTintColor NOTIFY materialChanged)
+    Q_PROPERTY(qreal saturation READ saturation WRITE setSaturation NOTIFY materialChanged)
+    Q_PROPERTY(qreal rim READ rim WRITE setRim NOTIFY materialChanged)
+    Q_PROPERTY(qreal grain READ grain WRITE setGrain NOTIFY materialChanged)
+    Q_PROPERTY(qreal bezel READ bezel WRITE setBezel NOTIFY materialChanged)
+    Q_PROPERTY(bool materialSupported READ materialSupported CONSTANT)
 
 public:
     explicit BackdropShape(QQuickItem *parent = nullptr);
@@ -38,11 +48,27 @@ public:
     qreal strength() const { return m_strength; }
     void setStrength(qreal value);
 
+    static bool protocolMaterialSupported();
+    bool materialSupported() const { return protocolMaterialSupported(); }
+    qreal tint() const { return m_tint; }
+    void setTint(qreal value);
+    QColor tintColor() const { return m_tintColor; }
+    void setTintColor(const QColor &value);
+    qreal saturation() const { return m_saturation; }
+    void setSaturation(qreal value);
+    qreal rim() const { return m_rim; }
+    void setRim(qreal value);
+    qreal grain() const { return m_grain; }
+    void setGrain(qreal value);
+    qreal bezel() const { return m_bezel; }
+    void setBezel(qreal value);
+
 signals:
     void activeChanged();
     void radiusChanged();
     void variantChanged();
     void strengthChanged();
+    void materialChanged();
 
 protected:
     void itemChange(ItemChange change, const ItemChangeData &value) override;
@@ -51,6 +77,7 @@ protected:
 private:
     void syncRegistration();
     void notifyHostDirty();
+    void setMaterialValue(qreal &field, qreal value);
 
     bool m_available = false;
     bool m_active = true;
@@ -58,5 +85,11 @@ private:
     QString m_variant = QStringLiteral("default");
     quint32 m_variantCode = 0;
     qreal m_strength = 1.0;
+    qreal m_tint = -1.0;
+    QColor m_tintColor;
+    qreal m_saturation = -1.0;
+    qreal m_rim = -1.0;
+    qreal m_grain = -1.0;
+    qreal m_bezel = -1.0;
     QPointer<QQuickWindow> m_registeredWindow;
 };

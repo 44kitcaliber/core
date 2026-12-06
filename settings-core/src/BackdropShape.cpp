@@ -33,6 +33,13 @@ struct SampledShape {
     double height = 0.0;
     double radius = 0.0;
     double alpha = 1.0;
+    // set_material arguments; -1 / 0 alpha inherit
+    double tint = -1.0;
+    quint32 tintColor = 0;
+    double saturation = -1.0;
+    double rim = -1.0;
+    double grain = -1.0;
+    double bezel = -1.0;
 
     bool operator==(const SampledShape &o) const
     {
@@ -41,7 +48,13 @@ struct SampledShape {
             && approxEq(width, o.width)
             && approxEq(height, o.height)
             && approxEq(radius, o.radius)
-            && approxEq(alpha, o.alpha);
+            && approxEq(alpha, o.alpha)
+            && approxEq(tint, o.tint)
+            && tintColor == o.tintColor
+            && approxEq(saturation, o.saturation)
+            && approxEq(rim, o.rim)
+            && approxEq(grain, o.grain)
+            && approxEq(bezel, o.bezel);
     }
 };
 
@@ -50,6 +63,7 @@ struct SampledShape {
 struct BlurGlobal {
     wl_display *display = nullptr;
     lerp_blur_manager_v1 *manager = nullptr;
+    uint32_t version = 0;
     bool initialized = false;
 };
 
@@ -63,8 +77,9 @@ void onRegistryGlobal(void *data, wl_registry *registry, uint32_t name, const ch
 {
     auto *g = static_cast<BlurGlobal *>(data);
     if (!g->manager && std::strcmp(interface, lerp_blur_manager_v1_interface.name) == 0) {
+        g->version = std::min<uint32_t>(version, 2u);
         g->manager = static_cast<lerp_blur_manager_v1 *>(
-            wl_registry_bind(registry, name, &lerp_blur_manager_v1_interface, std::min<uint32_t>(version, 1u)));
+            wl_registry_bind(registry, name, &lerp_blur_manager_v1_interface, g->version));
     }
 }
 
@@ -151,9 +166,15 @@ quint32 encodeVariant(const QString &name)
     return LERP_BLUR_SURFACE_V1_VARIANT_DEFAULT;
 }
 
+bool blurMaterialSupported()
+{
+    return ensureBlurManager() && blurGlobal().version >= LERP_BLUR_SURFACE_V1_SET_MATERIAL_SINCE_VERSION;
+}
+
 #else
 
 bool ensureBlurManager() { return false; }
+bool blurMaterialSupported() { return false; }
 quint32 encodeVariant(const QString &) { return 0; }
 
 #endif
@@ -311,6 +332,12 @@ private:
                 continue;
 
             SampledShape sh;
+            sh.tint = shape->tint();
+            sh.tintColor = shape->tintColor().isValid() ? shape->tintColor().rgba() : 0u;
+            sh.saturation = shape->saturation();
+            sh.rim = shape->rim();
+            sh.grain = shape->grain();
+            sh.bezel = shape->bezel() >= 0.0 ? shape->bezel() * scaleAvg : -1.0;
             sh.x = sceneRect.x();
             sh.y = sceneRect.y();
             sh.width = sceneRect.width();
@@ -370,7 +397,18 @@ private:
         lerp_blur_surface_v1_set_mode(m_blurSurface, LERP_BLUR_SURFACE_V1_MODE_SHAPES);
         lerp_blur_surface_v1_set_strength(m_blurSurface, wl_fixed_from_double(resolvedStrength));
         lerp_blur_surface_v1_clear_shapes(m_blurSurface);
+        const bool material = lerp_blur_surface_v1_get_version(m_blurSurface) >= LERP_BLUR_SURFACE_V1_SET_MATERIAL_SINCE_VERSION;
         for (const SampledShape &sh : current) {
+            if (material) {
+                lerp_blur_surface_v1_set_material(
+                    m_blurSurface,
+                    wl_fixed_from_double(sh.tint),
+                    sh.tintColor,
+                    wl_fixed_from_double(sh.saturation),
+                    wl_fixed_from_double(sh.rim),
+                    wl_fixed_from_double(sh.grain),
+                    wl_fixed_from_double(sh.bezel));
+            }
             lerp_blur_surface_v1_add_shape(
                 m_blurSurface,
                 wl_fixed_from_double(sh.x),
@@ -421,6 +459,37 @@ private:
 bool BackdropShape::protocolAvailable()
 {
     return ensureBlurManager();
+}
+
+bool BackdropShape::protocolMaterialSupported()
+{
+    return blurMaterialSupported();
+}
+
+void BackdropShape::setMaterialValue(qreal &field, qreal value)
+{
+    const qreal v = value < 0.0 ? -1.0 : value;
+    if (approxEq(field, v))
+        return;
+    field = v;
+    notifyHostDirty();
+    emit materialChanged();
+}
+
+void BackdropShape::setTint(qreal value) { setMaterialValue(m_tint, value); }
+void BackdropShape::setSaturation(qreal value) { setMaterialValue(m_saturation, value); }
+void BackdropShape::setRim(qreal value) { setMaterialValue(m_rim, value); }
+void BackdropShape::setGrain(qreal value) { setMaterialValue(m_grain, value); }
+void BackdropShape::setBezel(qreal value) { setMaterialValue(m_bezel, value); }
+
+void BackdropShape::setTintColor(const QColor &value)
+{
+    const QColor v = (value.isValid() && value.alpha() > 0) ? value : QColor();
+    if (v == m_tintColor)
+        return;
+    m_tintColor = v;
+    notifyHostDirty();
+    emit materialChanged();
 }
 
 BackdropShape::BackdropShape(QQuickItem *parent)
