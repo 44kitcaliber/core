@@ -6,6 +6,7 @@
 #include "TestSupport.h"
 
 #include <QFile>
+#include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -58,6 +59,7 @@ private slots:
     void glassWriteUsesStrictBoolPolicy();
     void glassNumberWriteRejectsBool();
     void readOnlyLoadMigratesWithoutWriting();
+    void dockStylePatchesReachConfig();
 };
 
 void TestStore::missingFileUsesDefaultsAndDoesNotWrite()
@@ -663,6 +665,71 @@ void TestStore::readOnlyLoadMigratesWithoutWriting()
 
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), before);
+}
+
+// The Settings app's Dock style picker writes DockStyle.presetPatch/pickPatch results with
+// store.patch("dock", ...). Every key and value it produces must pass the schema and land in
+// config.json; an unknown key would only be quarantined and the Dock would stay on Lerp.
+void TestStore::dockStylePatchesReachConfig()
+{
+    StoreFixture fixture;
+    QVERIFY(fixture.isValid());
+
+    QFile js(QStringLiteral(SETTINGSCORE_SOURCE_DIR "/../qml/LerpCore/lib/DockStyle.js"));
+    QVERIFY(js.open(QIODevice::ReadOnly));
+    QString code = QString::fromUtf8(js.readAll());
+    code.replace(QStringLiteral(".pragma library"), QString());
+    QJSEngine engine;
+    const QJSValue loaded = engine.evaluate(code, js.fileName());
+    QVERIFY2(!loaded.isError(), qPrintable(loaded.toString()));
+    QJSValue env = engine.evaluate(QStringLiteral(
+        "({ dark: true, frost: false, h: 69, tintK: 0.5, iconStyle: 'default', userTintColor: '',"
+        "   lerp: { blur: 4, thickness: 30, bezel: 18, dispersion: 0.06, saturation: 1.2, rim: 0.4, grain: 0.01 } })"));
+    const QJSValue sources = engine.globalObject().property(QStringLiteral("SOURCES"));
+    const QJSValue categories = engine.globalObject().property(QStringLiteral("CATEGORIES"));
+    QVERIFY(sources.isArray() && categories.isArray());
+
+    QList<QJSValue> patches;
+    const int ns = sources.property(QStringLiteral("length")).toInt();
+    const int nc = categories.property(QStringLiteral("length")).toInt();
+    for (int i = 0; i < ns; ++i) {
+        const QJSValue src = sources.property(i);
+        patches << engine.globalObject().property(QStringLiteral("presetPatch"))
+                       .call({src, env, engine.newObject()});
+        for (int c = 0; c < nc; ++c)
+            for (int f = 0; f < ns; ++f)
+                patches << engine.globalObject().property(QStringLiteral("pickPatch"))
+                               .call({categories.property(c), src, sources.property(f), env, engine.newObject()});
+    }
+
+    SettingsStore store;
+    for (const QJSValue &p : patches) {
+        QVERIFY2(!p.isError(), qPrintable(p.toString()));
+        const QVariantMap values = p.toVariant().toMap();
+        QVERIFY(!values.isEmpty());
+        QVERIFY(store.patch(QStringLiteral("dock"), values));
+        const QVariantMap dock = store.dock();
+        for (auto it = values.cbegin(); it != values.cend(); ++it) {
+            QVERIFY2(dock.contains(it.key()),
+                     qPrintable(QStringLiteral("dock.%1 was not stored (schema quarantine?)").arg(it.key())));
+            const QVariant got = dock.value(it.key());
+            if (it.value().typeId() == QMetaType::QString || it.value().typeId() == QMetaType::Bool)
+                QCOMPARE(got, it.value());
+            else
+                QVERIFY2(qAbs(got.toDouble() - it.value().toDouble()) < 1e-6,
+                         qPrintable(QStringLiteral("dock.%1: %2 stored as %3").arg(it.key(), it.value().toString(), got.toString())));
+        }
+    }
+    QCOMPARE(diagnosticsWithCode(store, QStringLiteral("unknown-key")).size(), 0);
+
+    // The last pick (custom geometry) persists through config.json.
+    store.flush();
+    QFile file(fixture.configPath());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject dock = QJsonDocument::fromJson(file.readAll()).object()
+                                 .value(QStringLiteral("dock")).toObject();
+    QCOMPARE(dock.value(QStringLiteral("styleGeometry")).toString(), QStringLiteral("custom"));
+    QCOMPARE(dock.value(QStringLiteral("styleShader")).toString(), QStringLiteral("custom"));
 }
 
 QTEST_GUILESS_MAIN(TestStore)
