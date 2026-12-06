@@ -96,8 +96,11 @@ QString IconCache::setThemeForStyleSource(const QString &style, bool dark, const
     const QString mode = style.trimmed().toLower();
     if (source != QLatin1String("wacos") || (mode != QLatin1String("dark") && mode != QLatin1String("clear") && mode != QLatin1String("tinted")))
         return setThemeForStyle(style, dark);
-    // WacOS restyles the default (light) icons of the base theme.
-    const QString base = ThemeIconCache::resolveVariant(WacosIconStyle::baseTheme(m_theme), false);
+    // WacOS dark prefers the theme's genuine dark variant (if one exists) so handcrafted dark
+    // icons stay intact while inherited light-background icons still get the graphite filter.
+    // Clear and tinted restyle the default (light) icons of the base theme.
+    const bool preferDarkBase = (mode == QLatin1String("dark"));
+    const QString base = ThemeIconCache::resolveVariant(WacosIconStyle::baseTheme(m_theme), preferDarkBase);
     setTheme(WacosIconStyle::themeName(base, mode, dark, QColor(accent)));
     return m_theme;
 }

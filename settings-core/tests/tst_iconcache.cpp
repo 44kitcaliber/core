@@ -1,4 +1,5 @@
 #include "ClearIconBuilder.h"
+#include "IconCache.h"
 #include "ThemeIconCache.h"
 #include "WacosIconStyle.h"
 
@@ -33,6 +34,7 @@ private slots:
     void resolvesIconStyleVariants();
     void buildsNativeClearAppIconsOnly();
     void pathIconsFollowTheIconStyle();
+    void wacosDarkPrefersDarkBaseTheme();
 
 private:
     QString makeTheme(const QString &name, const QString &icon);
@@ -371,6 +373,26 @@ void TestIconCache::pathIconsFollowTheIconStyle()
     // The cache entry for a path stays inside the theme directory.
     QVERIFY(png.startsWith(ThemeIconCache::themeDir(QStringLiteral("LerpTest")) + QLatin1Char('/')));
     QCOMPARE(png.count(QLatin1Char('/')), ThemeIconCache::themeDir(QStringLiteral("LerpTest")).count(QLatin1Char('/')) + 2);
+}
+
+void TestIconCache::wacosDarkPrefersDarkBaseTheme()
+{
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest"), QStringLiteral("demo")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest-dark"), QStringLiteral("demo")).isEmpty());
+
+    IconCache cache;
+    cache.setTheme(QStringLiteral("LerpTest"));
+
+    QCOMPARE(cache.setThemeForStyleSource(QStringLiteral("dark"), true, QStringLiteral("wacos"), QStringLiteral("#0a84ff")),
+             QStringLiteral("LerpTest-dark@wacos-dark-d"));
+    QCOMPARE(cache.setThemeForStyleSource(QStringLiteral("dark"), false, QStringLiteral("wacos"), QStringLiteral("#0a84ff")),
+             QStringLiteral("LerpTest-dark@wacos-dark-l"));
+    QCOMPARE(cache.setThemeForStyleSource(QStringLiteral("clear"), true, QStringLiteral("wacos"), QStringLiteral("#0a84ff")),
+             QStringLiteral("LerpTest@wacos-clear-d"));
+    QCOMPARE(cache.setThemeForStyleSource(QStringLiteral("tinted"), false, QStringLiteral("wacos"), QStringLiteral("#0a84ff")),
+             QStringLiteral("LerpTest@wacos-tinted-l-0a84ff"));
+    QCOMPARE(cache.setThemeForStyleSource(QStringLiteral("default"), false, QStringLiteral("wacos"), QStringLiteral("#0a84ff")),
+             QStringLiteral("LerpTest"));
 }
 
 QTEST_MAIN(TestIconCache)
