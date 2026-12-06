@@ -786,7 +786,17 @@
     },
     "titlebars": {
       "globalOnly": true,
-      "fields": {}
+      "fields": {
+        "style": {
+          "enum": ["lerp", "wacos"]
+        },
+        "titleAlign": {
+          "enum": ["auto", "center", "left"]
+        },
+        "titleHinting": {
+          "enum": ["auto", "compositor", "none", "slight", "full"]
+        }
+      }
     }
   }
 }

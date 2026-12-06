@@ -273,7 +273,10 @@
     },
     "titlebars": {
       "hidden": [],
-      "forced": []
+      "forced": [],
+      "style": "lerp",
+      "titleAlign": "auto",
+      "titleHinting": "auto"
     }
   }
 }
