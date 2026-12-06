@@ -45,6 +45,21 @@ QtObject {
         return hit !== "" ? hit : Quickshell.iconPath(n, true);
     }
 
+    // App icons (desktop entry Icon=): an absolute path goes through the cache too, so the icon
+    // style (Clear themes, WacOS filters) restyles it like a theme icon. Falls back to the file.
+    function appSrc(name, logicalPx) {
+        var n = String(name || "");
+        if (n.indexOf("file://") === 0) {
+            try { n = decodeURIComponent(n.substring(7)); } catch (e) {}
+        }
+        if (n.charAt(0) === "/") {
+            void IconCache.revision;
+            var hit = IconCache.url(n, pixelSize(logicalPx));
+            if (hit !== "") return hit;
+        }
+        return src(n, logicalPx);
+    }
+
     // Prefer themed overrides even for ?path= tray icon queries (e.g. broken SNI IconThemePath).
     function resolve(value, logicalPx) {
         var v = String(value || "");

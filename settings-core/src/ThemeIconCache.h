@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QImage>
 #include <QPair>
 #include <QString>
 #include <QStringList>
@@ -40,6 +41,15 @@ private:
     qint64 m_indexMtime = 0;
     QHash<QString, QPair<QString, qint64>> m_sources;
 };
+
+// Absolute-path icons (Icon=/path/app.png) are cached like theme icons and styled by the theme they
+// are requested in: a Clear theme renders them through this hook (the lerp-icon-cache helper sets
+// it to ClearIconBuilder::renderFile), a WacOS pseudo theme through WacosIconStyle.
+using ClearRenderer = QImage (*)(const QString &path, bool dark);
+void setClearRenderer(ClearRenderer renderer);
+bool isPathIcon(const QString &name);
+// 1 for a "<base>-Clear-Dark" theme, 0 for "<base>-Clear-Light", -1 otherwise.
+int clearThemeDark(const QString &theme);
 
 bool render(const QString &theme, const QString &name, int px, const QString &png, const QString &meta,
             QString *error = nullptr, const ThemeIndex *index = nullptr);

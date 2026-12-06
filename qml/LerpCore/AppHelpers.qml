@@ -71,7 +71,7 @@ QtObject {
     function iconSrc(name, logicalPx) {
         var n = String(name || "");
         var px = logicalPx > 0 ? logicalPx : 20;
-        var p = Icons.src(n, px);
+        var p = Icons.appSrc(n, px);
         if (p !== "") return p;
         return Icons.src("application-x-executable", px);
     }

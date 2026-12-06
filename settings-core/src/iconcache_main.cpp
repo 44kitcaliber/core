@@ -40,6 +40,7 @@ int main(int argc, char **argv)
     qputenv("QT_LOGGING_RULES", "qt.qpa.*=false;qt.svg*=false");
 
     QGuiApplication app(argc, argv);
+    ThemeIconCache::setClearRenderer(&ClearIconBuilder::renderFile);
     app.setApplicationName(QStringLiteral("lerp-icon-cache"));
 
     QString theme;

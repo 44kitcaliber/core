@@ -996,19 +996,19 @@ struct SymlinkSpec
     QString targetName;
 };
 
-bool processOne(const IconTask &task)
+SplitResult splitTask(const IconTask &task)
 {
     SplitResult sr;
     if (task.isSvg) {
         sr = splitSvgLayers(task.srcPath, kIconSize);
         if (sr.original.isNull())
-            return false;
+            return sr;
         if (task.normalize)
             normalizeSplitTriple(sr);
     } else {
         QImage raw(task.srcPath);
         if (raw.isNull())
-            return false;
+            return sr;
         if (raw.format() != QImage::Format_ARGB32)
             raw = raw.convertToFormat(QImage::Format_ARGB32);
         if (raw.width() > kIconSize || raw.height() > kIconSize)
@@ -1023,7 +1023,14 @@ bool processOne(const IconTask &task)
             orig = normalizeSquircleSize(orig);
         sr = splitFlatPng(orig);
     }
+    return sr;
+}
 
+bool processOne(const IconTask &task)
+{
+    const SplitResult sr = splitTask(task);
+    if (sr.original.isNull())
+        return false;
     const QImage lightImg = renderClear(sr, false);
     const QImage darkImg = renderClear(sr, true);
     return lightImg.save(task.outLight, "PNG") && darkImg.save(task.outDark, "PNG");
@@ -1483,4 +1490,17 @@ ClearIconBuilder::Result ClearIconBuilder::ensureThemes(const Options &opts)
     if (QFileInfo(lightApps).isDir() && QFileInfo(darkApps).isDir())
         return syncInstalledApps(opts);
     return buildAll(opts);
+}
+
+QImage ClearIconBuilder::renderFile(const QString &path, bool dark)
+{
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    IconTask task;
+    task.srcPath = path;
+    task.isSvg = suffix == QLatin1String("svg") || suffix == QLatin1String("svgz");
+    task.normalize = true;
+    const SplitResult sr = splitTask(task);
+    if (sr.original.isNull())
+        return QImage();
+    return renderClear(sr, dark);
 }

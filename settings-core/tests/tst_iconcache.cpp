@@ -1,5 +1,6 @@
 #include "ClearIconBuilder.h"
 #include "ThemeIconCache.h"
+#include "WacosIconStyle.h"
 
 #include <QDir>
 #include <QFile>
@@ -31,6 +32,7 @@ private slots:
     void resolvesDarkAndLightThemeVariants();
     void resolvesIconStyleVariants();
     void buildsNativeClearAppIconsOnly();
+    void pathIconsFollowTheIconStyle();
 
 private:
     QString makeTheme(const QString &name, const QString &icon);
@@ -295,6 +297,80 @@ void TestIconCache::buildsNativeClearAppIconsOnly()
     QVERIFY(qAlpha(ld.pixel(32, 32)) > 10 && qAlpha(ld.pixel(32, 32)) < 110);
     QVERIFY(qAlpha(ld.pixel(96, 86)) > 170);
     QVERIFY(qAlpha(dd.pixel(96, 86)) > 170);
+}
+
+// Desktop entries may name their icon by path (Icon=/home/u/.local/share/icons/app.png). Those
+// icons go through the cache too and get the same style as theme icons: the Clear themes' look and
+// the WacOS filters.
+void TestIconCache::pathIconsFollowTheIconStyle()
+{
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest"), QStringLiteral("unused")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest-Clear-Dark"), QStringLiteral("unused")).isEmpty());
+
+    // A white glyph on a blue squircle, like an app icon.
+    const QString icon = m_home.filePath(QStringLiteral("app.png"));
+    {
+        QImage img(128, 128, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0x0a, 0x84, 0xff));
+        p.drawRoundedRect(QRectF(8, 8, 112, 112), 26, 26);
+        p.setBrush(Qt::white);
+        p.drawEllipse(QRectF(44, 44, 40, 40));
+        p.end();
+        QVERIFY(img.save(icon, "PNG"));
+    }
+    ThemeIconCache::setClearRenderer(&ClearIconBuilder::renderFile);
+
+    auto renderIn = [&](const QString &theme) {
+        const QString png = ThemeIconCache::pngPath(theme, 64, icon);
+        const QString meta = ThemeIconCache::metaPath(theme, 64, icon);
+        QString error;
+        if (!ThemeIconCache::render(theme, icon, 64, png, meta, &error)) {
+            qWarning() << theme << error;
+            return QImage();
+        }
+        if (!ThemeIconCache::fresh(png, meta, theme, icon, 64))
+            return QImage();
+        return QImage(png).convertToFormat(QImage::Format_ARGB32);
+    };
+
+    const QImage plain = renderIn(QStringLiteral("LerpTest"));
+    QVERIFY(!plain.isNull());
+    QCOMPARE(plain.size(), QSize(64, 64));
+    // The plain theme keeps the file's pixels: the blue body at a body point.
+    const QColor body = plain.pixelColor(14, 32);
+    QVERIFY2(body.blue() > 200 && body.red() < 60, qPrintable(body.name()));
+
+    // The Clear theme turns the blue body into glass: no longer the saturated app colour.
+    const QImage clear = renderIn(QStringLiteral("LerpTest-Clear-Dark"));
+    QVERIFY(!clear.isNull());
+    QCOMPARE(clear.size(), QSize(64, 64));
+    const QColor clearBody = clear.pixelColor(14, 32);
+    QVERIFY2(clearBody.blue() - clearBody.red() < body.blue() - body.red() - 60, qPrintable(clearBody.name(QColor::HexArgb)));
+
+    // A WacOS pseudo theme applies the WacOS filter to the file as well.
+    const QString wacos = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("clear"), true, QColor());
+    const QImage styled = renderIn(wacos);
+    QVERIFY(!styled.isNull());
+    const QColor wacosBody = styled.pixelColor(14, 32);
+    QVERIFY2(wacosBody.blue() - wacosBody.red() < body.blue() - body.red() - 60, qPrintable(wacosBody.name(QColor::HexArgb)));
+
+    // The icon file is the entry's source: when the app rewrites it, the cached PNG goes stale.
+    const QString png = ThemeIconCache::pngPath(QStringLiteral("LerpTest"), 64, icon);
+    const QString meta = ThemeIconCache::metaPath(QStringLiteral("LerpTest"), 64, icon);
+    QVERIFY(ThemeIconCache::fresh(png, meta, QStringLiteral("LerpTest"), icon, 64));
+    QFile f(icon);
+    QVERIFY(f.open(QIODevice::ReadWrite));
+    QVERIFY(f.setFileTime(QFileInfo(icon).lastModified().addSecs(3), QFileDevice::FileModificationTime));
+    f.close();
+    QVERIFY(!ThemeIconCache::fresh(png, meta, QStringLiteral("LerpTest"), icon, 64));
+
+    // The cache entry for a path stays inside the theme directory.
+    QVERIFY(png.startsWith(ThemeIconCache::themeDir(QStringLiteral("LerpTest")) + QLatin1Char('/')));
+    QCOMPARE(png.count(QLatin1Char('/')), ThemeIconCache::themeDir(QStringLiteral("LerpTest")).count(QLatin1Char('/')) + 2);
 }
 
 QTEST_MAIN(TestIconCache)

@@ -268,6 +268,29 @@ ThemeIconCache::SourceInfo ThemeIconCache::ThemeIndex::source(const QString &nam
     return info;
 }
 
+namespace {
+ThemeIconCache::ClearRenderer g_clearRenderer = nullptr;
+}
+
+void ThemeIconCache::setClearRenderer(ClearRenderer renderer)
+{
+    g_clearRenderer = renderer;
+}
+
+bool ThemeIconCache::isPathIcon(const QString &name)
+{
+    return name.startsWith(QLatin1Char('/'));
+}
+
+int ThemeIconCache::clearThemeDark(const QString &theme)
+{
+    if (theme.endsWith(QLatin1String("-Clear-Dark"), Qt::CaseInsensitive))
+        return 1;
+    if (theme.endsWith(QLatin1String("-Clear-Light"), Qt::CaseInsensitive))
+        return 0;
+    return -1;
+}
+
 bool ThemeIconCache::render(const QString &theme, const QString &name, int px, const QString &png, const QString &meta,
                            QString *error, const ThemeIndex *index)
 {
@@ -283,13 +306,29 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
     // A WacOS pseudo theme renders its base theme's icon, then restyles the pixels.
     WacosIconStyle::Spec wacos;
     const bool styled = WacosIconStyle::parse(theme, &wacos);
-    QIcon::setThemeName(styled ? wacos.base : theme);
-    QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
-    QIcon icon = QIcon::fromTheme(name);
-    if (icon.isNull())
-        return fail(QStringLiteral("icon not found: %1").arg(name));
-
-    QPixmap pixmap = icon.pixmap(QSize(px, px), 1.0);
+    const bool pathIcon = isPathIcon(name);
+    const int clearDark = pathIcon ? clearThemeDark(theme) : -1;
+    QPixmap pixmap;
+    if (pathIcon) {
+        const QFileInfo file(name);
+        if (!file.isFile())
+            return fail(QStringLiteral("icon file not found: %1").arg(name));
+        if (clearDark >= 0 && g_clearRenderer) {
+            // Clear themes hold restyled app icons; a path icon gets the same treatment here.
+            const QImage clear = g_clearRenderer(name, clearDark == 1);
+            if (!clear.isNull())
+                pixmap = QPixmap::fromImage(clear);
+        }
+        if (pixmap.isNull())
+            pixmap = QIcon(name).pixmap(QSize(px, px), 1.0);
+    } else {
+        QIcon::setThemeName(styled ? wacos.base : theme);
+        QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
+        QIcon icon = QIcon::fromTheme(name);
+        if (icon.isNull())
+            return fail(QStringLiteral("icon not found: %1").arg(name));
+        pixmap = icon.pixmap(QSize(px, px), 1.0);
+    }
     if (pixmap.isNull())
         return fail(QStringLiteral("icon has no pixmap: %1").arg(name));
 
@@ -312,7 +351,12 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
     std::unique_ptr<ThemeIndex> built;
     if (!index)
         built = std::make_unique<ThemeIndex>(theme);
-    const SourceInfo source = (index ? *index : *built).source(name);
+    SourceInfo source = (index ? *index : *built).source(name);
+    if (pathIcon) {
+        // The file itself is the source: apps rewrite their icon files in place.
+        source.path = name;
+        source.mtime = QFileInfo(name).lastModified().toMSecsSinceEpoch();
+    }
     QJsonObject json{
         {QStringLiteral("version"), kMetaVersion},
         {QStringLiteral("theme"), theme},
