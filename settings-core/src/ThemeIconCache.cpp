@@ -283,6 +283,20 @@ bool ThemeIconCache::isPathIcon(const QString &name)
     return name.startsWith(QLatin1Char('/'));
 }
 
+bool ThemeIconCache::isThumbnailPath(const QString &path)
+{
+    if (!isPathIcon(path))
+        return false;
+    const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.size() < 3)
+        return false;
+    static const QStringList sizes{QStringLiteral("normal"), QStringLiteral("large"), QStringLiteral("x-large"),
+                                   QStringLiteral("xx-large"), QStringLiteral("fail")};
+    const QString &root = parts.at(parts.size() - 3);
+    return (root == QLatin1String("thumbnails") || root == QLatin1String(".sh_thumbnails"))
+        && sizes.contains(parts.at(parts.size() - 2));
+}
+
 int ThemeIconCache::clearThemeDark(const QString &theme)
 {
     if (theme.endsWith(QLatin1String("-Clear-Dark"), Qt::CaseInsensitive))
@@ -308,7 +322,19 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
     WacosIconStyle::Spec wacos;
     const bool styled = WacosIconStyle::parse(theme, &wacos);
     const bool pathIcon = isPathIcon(name);
-    const int clearDark = pathIcon ? clearThemeDark(theme) : -1;
+    // Thumbnails show the file itself: a light photo or page must not be darkened or glassed.
+    const bool thumbnail = isThumbnailPath(name);
+    const int clearDark = pathIcon && !thumbnail ? clearThemeDark(theme) : -1;
+    std::unique_ptr<ThemeIndex> built;
+    auto themeIndex = [&]() -> const ThemeIndex & {
+        if (!index) {
+            built = std::make_unique<ThemeIndex>(theme);
+            index = built.get();
+        }
+        return *index;
+    };
+    // The themed file behind a styled icon tells documents (mimetypes context) from apps.
+    const QString styledSource = styled && !pathIcon ? themeIndex().source(name).path : QString();
     QPixmap pixmap;
     if (pathIcon) {
         const QFileInfo file(name);
@@ -325,7 +351,7 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
     } else {
         // Kept icons follow the style's light/dark appearance through the base theme's variant.
         const QString source = !styled ? theme
-            : WacosIconStyle::keepsOwnStyle(name) ? resolveVariant(wacos.base, wacos.dark) : wacos.base;
+            : WacosIconStyle::keepsOwnStyle(name, styledSource) ? resolveVariant(wacos.base, wacos.dark) : wacos.base;
         QIcon::setThemeName(source);
         QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
         QIcon icon = QIcon::fromTheme(name);
@@ -345,17 +371,14 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
             pixmap = pixmap.scaled(px, px, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         painter.drawPixmap((px - pixmap.width()) / 2, (px - pixmap.height()) / 2, pixmap);
     }
-    if (styled)
-        WacosIconStyle::apply(image, wacos, name);
+    if (styled && !thumbnail)
+        WacosIconStyle::apply(image, wacos, name, styledSource);
 
     QString saveError;
     if (!FileUtils::savePngAtomic(image, png, &saveError))
         return fail(saveError);
 
-    std::unique_ptr<ThemeIndex> built;
-    if (!index)
-        built = std::make_unique<ThemeIndex>(theme);
-    SourceInfo source = (index ? *index : *built).source(name);
+    SourceInfo source = themeIndex().source(name);
     if (pathIcon) {
         // The file itself is the source: apps rewrite their icon files in place.
         source.path = name;

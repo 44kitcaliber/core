@@ -5,10 +5,11 @@
 //            white with a 2 px drop shadow, and a specular rim lit from the top left.
 //  - tinted: the same glass, the body in the accent colour.
 // The dark and light appearances differ for clear and tinted (graphite glass in dark mode).
-// Folders and the Trash are not restyled (dark Clear only greys the Trash, as WacOS does).
+// Folders, the Trash and documents are not restyled (dark Clear only greys the Trash, as WacOS does).
 #include "WacosIconStyle.h"
 
 #include <QRegularExpression>
+#include <QStringList>
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
@@ -294,12 +295,52 @@ void greyIcon(int w, int h, unsigned char *px)
 
 } // namespace
 
-bool keepsOwnStyle(const QString &name)
+namespace {
+
+bool isFolderOrTrash(const QString &n)
 {
-    const QString n = name.trimmed().toLower();
     return n.startsWith(QLatin1String("folder")) || n.startsWith(QLatin1String("user-trash"))
         || n.startsWith(QLatin1String("trash")) || n == QLatin1String("inode-directory")
         || n == QLatin1String("user-home") || n == QLatin1String("user-desktop");
+}
+
+// Freedesktop media-type icon names (shared-mime-info generic and specific icons).
+bool isDocumentName(const QString &n)
+{
+    static const char *const prefixes[] = {"text-", "application-", "image-", "audio-", "video-", "font-",
+                                           "model-", "multipart-", "package-", "x-office-", "inode-", "unknown"};
+    for (const char *p : prefixes) {
+        if (n.startsWith(QLatin1String(p)))
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+bool isMimeTypeContext(const QString &path)
+{
+    if (path.isEmpty())
+        return false;
+    const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    // The last part is the file; theme context directories sit above it (<size>/mimetypes/x.svg
+    // or mimetypes/<size>/x.svg).
+    for (qsizetype i = 0; i + 1 < parts.size(); ++i) {
+        if (parts[i].compare(QLatin1String("mimetypes"), Qt::CaseInsensitive) == 0
+            || parts[i].compare(QLatin1String("mimes"), Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return false;
+}
+
+bool keepsOwnStyle(const QString &name, const QString &sourcePath)
+{
+    const QString n = name.trimmed().toLower();
+    if (isFolderOrTrash(n) || n.startsWith(QLatin1String("dock-open-in-finder")))
+        return true;
+    if (!sourcePath.isEmpty())
+        return isMimeTypeContext(sourcePath);
+    return isDocumentName(n);
 }
 
 QString themeName(const QString &base, const QString &style, bool dark, const QColor &accent)
@@ -334,7 +375,7 @@ QString baseTheme(const QString &theme)
     return at > 0 ? theme.left(at) : theme;
 }
 
-void apply(QImage &image, const Spec &spec, const QString &name)
+void apply(QImage &image, const Spec &spec, const QString &name, const QString &sourcePath)
 {
     if (image.isNull())
         return;
@@ -344,7 +385,7 @@ void apply(QImage &image, const Spec &spec, const QString &name)
     if (image.bytesPerLine() != w * 4)
         return;
     unsigned char *px = image.bits();
-    if (keepsOwnStyle(name)) {
+    if (keepsOwnStyle(name, sourcePath)) {
         const QString n = name.trimmed().toLower();
         const bool trash = n.startsWith(QLatin1String("user-trash")) || n.startsWith(QLatin1String("trash"));
         if (trash && spec.style == QLatin1String("clear") && spec.dark)

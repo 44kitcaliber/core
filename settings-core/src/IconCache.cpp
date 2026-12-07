@@ -151,6 +151,11 @@ QString IconCache::url(const QString &name, int px)
 {
     if (name.isEmpty() || px <= 0)
         return QString();
+    // A file URL (a thumbnail or Icon=file:///...) is cached under its local path.
+    if (name.startsWith(QLatin1String("file://"))) {
+        const QString local = QUrl(name).toLocalFile();
+        return local.isEmpty() ? QString() : url(local, px);
+    }
 
     const int size = qBound(1, px, 1024);
     const QString png = ThemeIconCache::pngPath(m_theme, size, name);

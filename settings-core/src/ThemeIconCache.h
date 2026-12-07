@@ -48,6 +48,9 @@ private:
 using ClearRenderer = QImage (*)(const QString &path, bool dark);
 void setClearRenderer(ClearRenderer renderer);
 bool isPathIcon(const QString &name);
+// Freedesktop thumbnails (<cache>/thumbnails/<size>/<md5>.png or a shared .sh_thumbnails/<size>/)
+// are file previews, not app icons: they are cached unstyled, never restyled by Clear or WacOS.
+bool isThumbnailPath(const QString &path);
 // 1 for a "<base>-Clear-Dark" theme, 0 for "<base>-Clear-Light", -1 otherwise.
 int clearThemeDark(const QString &theme);
 

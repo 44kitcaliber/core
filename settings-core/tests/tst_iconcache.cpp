@@ -15,6 +15,7 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrl>
 
 // LerpFiles.IconCache's on-disk contract: exact PNG size, a sidecar keyed by
 // the theme index and icon source mtimes, and invalidation when either changes.
@@ -36,9 +37,12 @@ private slots:
     void pathIconsFollowTheIconStyle();
     void wacosDarkPrefersDarkBaseTheme();
     void wacosStylesKeepFoldersAndTrash();
+    void wacosStylesKeepDocumentsAndGlyphs();
+    void thumbnailsBypassIconStyles();
 
 private:
     QString makeTheme(const QString &name, const QString &icon);
+    QString makeContextTheme(const QString &name, const QList<QPair<QString, QString>> &icons);
     QString m_root;
     QString m_themeDir;
     QTemporaryDir m_home;
@@ -86,6 +90,37 @@ QString TestIconCache::makeTheme(const QString &name, const QString &icon)
     file.close();
     m_themeDir = theme;
     return svg;
+}
+
+// A theme with one scalable directory per context; icons are (context dir, name) pairs, each a
+// light grey page (#f5f5f7, unsaturated) that WacOS dark would repaint graphite.
+QString TestIconCache::makeContextTheme(const QString &name, const QList<QPair<QString, QString>> &icons)
+{
+    const QString theme = m_root + QLatin1Char('/') + name;
+    const QList<QPair<QString, QString>> contexts{{QStringLiteral("apps"), QStringLiteral("Applications")},
+                                                  {QStringLiteral("mimetypes"), QStringLiteral("MimeTypes")},
+                                                  {QStringLiteral("actions"), QStringLiteral("Actions")}};
+    QByteArray index = "[Icon Theme]\nName=Lerp Test\nDirectories=apps/scalable,mimetypes/scalable,actions/scalable\n";
+    for (const auto &c : contexts) {
+        if (!QDir().mkpath(theme + QLatin1Char('/') + c.first + QStringLiteral("/scalable")))
+            return QString();
+        index += "\n[" + c.first.toUtf8() + "/scalable]\nSize=64\nType=Scalable\nMinSize=1\nMaxSize=1024\nContext="
+            + c.second.toUtf8() + "\n";
+    }
+    QFile indexFile(theme + QStringLiteral("/index.theme"));
+    if (!indexFile.open(QIODevice::WriteOnly | QIODevice::Text))
+        return QString();
+    indexFile.write(index);
+    indexFile.close();
+    for (const auto &icon : icons) {
+        QFile file(theme + QLatin1Char('/') + icon.first + QStringLiteral("/scalable/") + icon.second + QStringLiteral(".svg"));
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+            return QString();
+        file.write("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'>"
+                   "<rect x='10' y='2' width='44' height='60' rx='3' fill='#f5f5f7'/></svg>\n");
+    }
+    m_themeDir = theme;
+    return theme;
 }
 
 void TestIconCache::cachePathsCarryThemePixelsAndName()
@@ -437,6 +472,121 @@ void TestIconCache::wacosStylesKeepFoldersAndTrash()
     QVERIFY2(grey.red() == grey.green() && grey.green() == grey.blue() && grey.alpha() == 255, qPrintable(grey.name(QColor::HexArgb)));
     QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("folder_color_blue")));
     QVERIFY(!WacosIconStyle::keepsOwnStyle(QStringLiteral("org.gnome.Nautilus")));
+}
+
+// macOS Tahoe keeps document pages white paper in Dark Mode (GenericDocumentIcon has no dark
+// rendition), so mimetype icons keep their own look under every WacOS style, like folders. The
+// Dock's Open-in-Finder template glyphs are tinted by the shell and are never restyled either.
+void TestIconCache::wacosStylesKeepDocumentsAndGlyphs()
+{
+    QVERIFY(!makeContextTheme(QStringLiteral("LerpTest"),
+                              {{QStringLiteral("apps"), QStringLiteral("light-app")},
+                               {QStringLiteral("mimetypes"), QStringLiteral("text-plain")},
+                               {QStringLiteral("mimetypes"), QStringLiteral("x-lerp-note")},
+                               {QStringLiteral("actions"), QStringLiteral("dock-open-in-finder-64")},
+                               {QStringLiteral("actions"), QStringLiteral("dock-open-in-finder")}})
+                 .isEmpty());
+
+    auto pageOf = [](const QString &theme, const QString &icon) {
+        const QString png = ThemeIconCache::pngPath(theme, 64, icon);
+        QString error;
+        if (!ThemeIconCache::render(theme, icon, 64, png, ThemeIconCache::metaPath(theme, 64, icon), &error)) {
+            qWarning() << theme << icon << error;
+            return QColor();
+        }
+        return QImage(png).convertToFormat(QImage::Format_ARGB32).pixelColor(32, 32);
+    };
+    const QString dark = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("dark"), true, QColor());
+    const QString clear = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("clear"), true, QColor());
+    const QString tinted = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("tinted"), true, QColor());
+
+    // Control: the same light page as an app icon is repainted graphite by WacOS dark.
+    const QColor app = pageOf(dark, QStringLiteral("light-app"));
+    QVERIFY2(app.isValid() && app.lightness() < 100, qPrintable(app.name(QColor::HexArgb)));
+
+    // text-plain (name and mimetypes context), a mimetype icon with no known prefix (context only),
+    // and both Open-in-Finder glyphs keep the light page in every style.
+    for (const QString &icon : {QStringLiteral("text-plain"), QStringLiteral("x-lerp-note"),
+                                QStringLiteral("dock-open-in-finder-64"), QStringLiteral("dock-open-in-finder")}) {
+        for (const QString &theme : {dark, clear, tinted}) {
+            const QColor page = pageOf(theme, icon);
+            QVERIFY2(page.isValid(), qPrintable(theme + QLatin1Char(' ') + icon));
+            QVERIFY2(page.name() == QStringLiteral("#f5f5f7") && page.alpha() == 255,
+                     qPrintable(theme + QLatin1Char(' ') + icon + QLatin1Char(' ') + page.name(QColor::HexArgb)));
+        }
+    }
+
+    // Name fallback when the themed source is unknown; the context decides when it is known.
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("text-plain")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("application-octet-stream")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("unknown")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("x-office-document")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("dock-open-in-finder-64")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("dock-open-in-finder")));
+    QVERIFY(!WacosIconStyle::keepsOwnStyle(QStringLiteral("x-lerp-note")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("x-lerp-note"),
+                                          QStringLiteral("/usr/share/icons/T/64x64/mimetypes/x-lerp-note.png")));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("x-lerp-note"),
+                                          QStringLiteral("/usr/share/icons/breeze/mimetypes/64/x-lerp-note.svg")));
+    QVERIFY(!WacosIconStyle::keepsOwnStyle(QStringLiteral("text-editor"),
+                                           QStringLiteral("/usr/share/icons/T/64x64/apps/text-editor.png")));
+    QVERIFY(!WacosIconStyle::keepsOwnStyle(QStringLiteral("org.gnome.Nautilus")));
+}
+
+// A Dock stack shows a file's freedesktop thumbnail by path. It is a preview of the file, so it is
+// cached as is: no WacOS dark/clear filter and no Clear-theme glass (path app icons still get them).
+void TestIconCache::thumbnailsBypassIconStyles()
+{
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest"), QStringLiteral("unused")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest-Clear-Dark"), QStringLiteral("unused")).isEmpty());
+    ThemeIconCache::setClearRenderer(&ClearIconBuilder::renderFile);
+
+    const QString dir = m_home.filePath(QStringLiteral("cache/thumbnails/large"));
+    QVERIFY(QDir().mkpath(dir));
+    const QString thumb = dir + QStringLiteral("/0123456789abcdef0123456789abcdef.png");
+    {
+        // A light photo: a pale grey page with a small orange patch.
+        QImage img(128, 128, QImage::Format_ARGB32);
+        img.fill(QColor(0xf2, 0xf2, 0xf4));
+        QPainter p(&img);
+        p.fillRect(QRect(48, 48, 32, 32), QColor(0xff, 0x95, 0x00));
+        p.end();
+        QVERIFY(img.save(thumb, "PNG"));
+    }
+    QVERIFY(ThemeIconCache::isThumbnailPath(thumb));
+    QVERIFY(ThemeIconCache::isThumbnailPath(QStringLiteral("/home/u/Pictures/.sh_thumbnails/normal/a.png")));
+    QVERIFY(!ThemeIconCache::isThumbnailPath(m_home.filePath(QStringLiteral("app.png"))));
+    QVERIFY(!ThemeIconCache::isThumbnailPath(QStringLiteral("text-plain")));
+
+    auto renderIn = [&](const QString &theme) {
+        const QString png = ThemeIconCache::pngPath(theme, 64, thumb);
+        const QString meta = ThemeIconCache::metaPath(theme, 64, thumb);
+        QString error;
+        if (!ThemeIconCache::render(theme, thumb, 64, png, meta, &error)) {
+            qWarning() << theme << error;
+            return QImage();
+        }
+        return QImage(png).convertToFormat(QImage::Format_ARGB32);
+    };
+    const QImage plain = renderIn(QStringLiteral("LerpTest"));
+    QVERIFY(!plain.isNull());
+    QCOMPARE(plain.pixelColor(8, 8).name(), QStringLiteral("#f2f2f4"));
+    for (const QString &theme :
+         {WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("dark"), true, QColor()),
+          WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("clear"), true, QColor()),
+          WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("tinted"), false, QColor()),
+          QStringLiteral("LerpTest-Clear-Dark")}) {
+        const QImage styled = renderIn(theme);
+        QVERIFY2(!styled.isNull(), qPrintable(theme));
+        QVERIFY2(styled == plain, qPrintable(theme));
+    }
+
+    // A file:// URL resolves to the same cache entry as the local path.
+    const QString dark = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("dark"), true, QColor());
+    IconCache cache;
+    cache.setTheme(dark);
+    QCOMPARE(cache.url(QUrl::fromLocalFile(thumb).toString(), 64),
+             QUrl::fromLocalFile(ThemeIconCache::pngPath(dark, 64, thumb)).toString());
 }
 
 QTEST_MAIN(TestIconCache)
