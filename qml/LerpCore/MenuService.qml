@@ -17,7 +17,11 @@ Scope {
     readonly property var barCfg: Settings.bar || ({})
     readonly property var appUsage: barCfg.appUsage || Object.create(null)
     readonly property string terminal: String(barCfg.terminal || "").trim() !== "" ? String(barCfg.terminal) : "kitty"
-    readonly property string filesCmd: String(barCfg.filesCmd || "") || "xdg-open \"$HOME\""
+    // Empty means the default file manager; the old default command maps there too.
+    readonly property string filesCmd: {
+        var c = String(barCfg.filesCmd || "");
+        return c === "xdg-open \"$HOME\"" ? "" : c;
+    }
     readonly property string userName: String(Quickshell.env("USER") || "").trim()
     readonly property var activeTl: ToplevelManager.activeToplevel
     readonly property string activeAppId: activeTl && activeTl.appId ? String(activeTl.appId) : ""
@@ -580,7 +584,10 @@ Scope {
         if (activeAppId === "") {
             return [
                 mi(I18n.tr("New Terminal"), "", function() { AppHelpers.sh(s.terminal) }),
-                mi(I18n.tr("Open Home Folder"), "", function() { AppHelpers.sh(s.filesCmd) }),
+                mi(I18n.tr("Open Home Folder"), "", function() {
+                    if (s.filesCmd !== "") AppHelpers.sh(s.filesCmd);
+                    else AppHelpers.openInFileManager("");
+                }),
                 msep(),
                 mi(I18n.tr("Search…"), "Super+Space", function() { s.spotlightSearchRequested() })
             ]

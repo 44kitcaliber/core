@@ -23,6 +23,13 @@ QtObject {
         Quickshell.execDetached(["sh", "-c", cmd]);
     }
 
+    // The one way to show a folder in the user's default (inode/directory) file manager.
+    // "" opens $HOME; "trash:///" opens the Trash (as trash:/// or its files folder,
+    // whichever the file manager takes).
+    function openInFileManager(path) {
+        Quickshell.execDetached(["sh", Paths.asset("open-folder.sh"), path ? String(path) : ""]);
+    }
+
     // macName picks the macOS file when one Lerp sound covers several macOS ones (trash: move vs empty).
     // Files that stand in when a WacOS name is missing (most Mac sound sets lack notificacao).
     readonly property var macFallbacks: ({ notificacao: "Glass" })

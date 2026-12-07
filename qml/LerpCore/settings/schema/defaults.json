@@ -113,7 +113,7 @@
       ],
       "terminal": "kitty",
       "launcher": "",
-      "filesCmd": "xdg-open \"$HOME\"",
+      "filesCmd": "",
       "clipboardCmd": "cliphist list | (fuzzel --dmenu || wofi --dmenu || rofi -dmenu) | cliphist decode | wl-copy",
       "appUsage": {},
       "clipHistory": true,

@@ -73,7 +73,7 @@ BUILTINS = [
     _b("win.split", "Windows", "Toggle Split Direction", "SUPER + J", 'hl.dsp.layout("togglesplit")'),
 
     _b("app.terminal", "Keyboard", "Open Terminal", "SUPER + Return", 'hl.dsp.exec_cmd("sh -c \'for t in ${LERP_TERMINAL:-} kitty foot alacritty wezterm ghostty konsole; do [ -n \\"$t\\" ] && command -v \\"$t\\" >/dev/null 2>&1 && exec \\"$t\\"; done\'")'),
-    _b("app.files", "Keyboard", "Open File Manager", "SUPER + E", 'hl.dsp.exec_cmd("sh -c \'xdg-open \\"$HOME\\"\'")'),
+    _b("app.files", "Keyboard", "Open File Manager", "SUPER + E", _asset_sh("open-folder.sh")),
     _b("app.browser", "Keyboard", "Open Browser", "SUPER + B", 'hl.dsp.exec_cmd("sh -c \'for b in zen-browser zen firefox chromium google-chrome-stable brave; do command -v \\"$b\\" >/dev/null 2>&1 && exec \\"$b\\"; done\'")'),
     _b("app.settings", "Keyboard", "Open System Settings", "SUPER + comma", 'hl.dsp.global("lerp:settings")'),
     _b("shell.lock", "Keyboard", "Lock Screen", "SUPER + L", _cfg_sh("quickshell/LerpLock/lock-via-ipc.sh")),
