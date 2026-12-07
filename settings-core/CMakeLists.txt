@@ -161,6 +161,12 @@ if(TARGET PkgConfig::WAYLAND_CLIENT AND WAYLAND_SCANNER AND TARGET Qt6::GuiPriva
         VERBATIM
     )
     set(LERP_BLUR_PROTO_SOURCES "${LERP_BLUR_HDR}" "${LERP_BLUR_SRC}")
+else()
+    # Without it BackdropShape.available is false and every shell surface (Dock, menus, bar)
+    # loses its lerp-blur-v1 material, so per-surface glass settings silently do nothing.
+    message(WARNING "LerpSystem: building without the lerp-blur-v1 client "
+        "(needs pkg-config wayland-client, wayland-scanner and Qt6::GuiPrivate); "
+        "BackdropShape will be unavailable.")
 endif()
 
 qt_add_qml_module(lerpsystem
