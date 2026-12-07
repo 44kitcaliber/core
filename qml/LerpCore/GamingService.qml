@@ -59,7 +59,6 @@ Scope {
             if (!Settings.ready || root.gaming === root.gamingApplied) return;
             root.gamingApplied = root.gaming;
             Quickshell.execDetached([root.gamingScript, root.gaming ? "on" : "off"]);
-            AppHelpers.playSound("tink", 0.6);
         }
     }
 
