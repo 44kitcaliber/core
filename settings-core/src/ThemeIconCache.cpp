@@ -23,7 +23,8 @@
 
 namespace {
 
-constexpr int kMetaVersion = 1;
+// 2: folders and the Trash keep their own look under WacOS styles.
+constexpr int kMetaVersion = 2;
 
 QString cleanName(const QString &name)
 {
@@ -322,7 +323,10 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
         if (pixmap.isNull())
             pixmap = QIcon(name).pixmap(QSize(px, px), 1.0);
     } else {
-        QIcon::setThemeName(styled ? wacos.base : theme);
+        // Kept icons follow the style's light/dark appearance through the base theme's variant.
+        const QString source = !styled ? theme
+            : WacosIconStyle::keepsOwnStyle(name) ? resolveVariant(wacos.base, wacos.dark) : wacos.base;
+        QIcon::setThemeName(source);
         QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
         QIcon icon = QIcon::fromTheme(name);
         if (icon.isNull())
@@ -342,7 +346,7 @@ bool ThemeIconCache::render(const QString &theme, const QString &name, int px, c
         painter.drawPixmap((px - pixmap.width()) / 2, (px - pixmap.height()) / 2, pixmap);
     }
     if (styled)
-        WacosIconStyle::apply(image, wacos);
+        WacosIconStyle::apply(image, wacos, name);
 
     QString saveError;
     if (!FileUtils::savePngAtomic(image, png, &saveError))

@@ -35,6 +35,7 @@ private slots:
     void buildsNativeClearAppIconsOnly();
     void pathIconsFollowTheIconStyle();
     void wacosDarkPrefersDarkBaseTheme();
+    void wacosStylesKeepFoldersAndTrash();
 
 private:
     QString makeTheme(const QString &name, const QString &icon);
@@ -393,6 +394,49 @@ void TestIconCache::wacosDarkPrefersDarkBaseTheme()
              QStringLiteral("LerpTest@wacos-tinted-l-0a84ff"));
     QCOMPARE(cache.setThemeForStyleSource(QStringLiteral("default"), false, QStringLiteral("wacos"), QStringLiteral("#0a84ff")),
              QStringLiteral("LerpTest"));
+}
+
+void TestIconCache::wacosStylesKeepFoldersAndTrash()
+{
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest"), QStringLiteral("folder")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest"), QStringLiteral("user-trash")).isEmpty());
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest"), QStringLiteral("demo")).isEmpty());
+    // The dark variant draws its folder red, so the test can tell which variant a kept icon came from.
+    QVERIFY(!makeTheme(QStringLiteral("LerpTest-dark"), QStringLiteral("user-trash")).isEmpty());
+    const QString darkFolder = makeTheme(QStringLiteral("LerpTest-dark"), QStringLiteral("folder"));
+    QVERIFY(!darkFolder.isEmpty());
+    QFile svg(darkFolder);
+    QVERIFY(svg.open(QIODevice::WriteOnly | QIODevice::Text));
+    svg.write("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'>"
+              "<rect x='4' y='4' width='56' height='56' rx='12' fill='#ff3b30'/></svg>\n");
+    svg.close();
+
+    auto bodyOf = [](const QString &theme, const QString &icon) {
+        const QString png = ThemeIconCache::pngPath(theme, 64, icon);
+        QString error;
+        if (!ThemeIconCache::render(theme, icon, 64, png, ThemeIconCache::metaPath(theme, 64, icon), &error)) {
+            qWarning() << theme << icon << error;
+            return QColor();
+        }
+        return QImage(png).convertToFormat(QImage::Format_ARGB32).pixelColor(32, 32);
+    };
+    const QString clearLight = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("clear"), false, QColor());
+    const QString clearDark = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("clear"), true, QColor());
+    const QString tintedDark = WacosIconStyle::themeName(QStringLiteral("LerpTest"), QStringLiteral("tinted"), true, QColor());
+
+    // Apps turn into glass; folders and the Trash keep their own pixels.
+    const QColor app = bodyOf(clearLight, QStringLiteral("demo"));
+    QVERIFY2(app.isValid() && app.blue() - app.red() < 150, qPrintable(app.name(QColor::HexArgb)));
+    QCOMPARE(bodyOf(clearLight, QStringLiteral("folder")).name(), QStringLiteral("#0a84ff"));
+    QCOMPARE(bodyOf(clearLight, QStringLiteral("user-trash")).name(), QStringLiteral("#0a84ff"));
+    // Dark tones take the dark variant's folder, in every style.
+    QCOMPARE(bodyOf(tintedDark, QStringLiteral("folder")).name(), QStringLiteral("#ff3b30"));
+    QCOMPARE(bodyOf(clearDark, QStringLiteral("folder")).name(), QStringLiteral("#ff3b30"));
+    // Only the Trash turns grey in dark Clear (WacOS).
+    const QColor grey = bodyOf(clearDark, QStringLiteral("user-trash"));
+    QVERIFY2(grey.red() == grey.green() && grey.green() == grey.blue() && grey.alpha() == 255, qPrintable(grey.name(QColor::HexArgb)));
+    QVERIFY(WacosIconStyle::keepsOwnStyle(QStringLiteral("folder_color_blue")));
+    QVERIFY(!WacosIconStyle::keepsOwnStyle(QStringLiteral("org.gnome.Nautilus")));
 }
 
 QTEST_MAIN(TestIconCache)

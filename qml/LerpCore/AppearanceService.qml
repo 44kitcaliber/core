@@ -14,6 +14,10 @@ Scope {
     // appearance.iconStyleSource: "lerp" uses the icon theme variants (and the tint shader);
     // "wacos" restyles the shell's icons with WacOS's pixel filters in the icon cache.
     readonly property string iconStyleSource: Settings.appearance && Settings.appearance.iconStyleSource === "wacos" ? "wacos" : "lerp"
+    // appearance.iconStyleTone: Clear and Tinted come in Light and Dark, as in macOS 26;
+    // "auto" follows the system appearance.
+    readonly property string iconStyleTone: Settings.appearance && (Settings.appearance.iconStyleTone === "light" || Settings.appearance.iconStyleTone === "dark")
+        ? String(Settings.appearance.iconStyleTone) : "auto"
     readonly property string accentColor: String((Settings.dock && Settings.dock.accent) || "#0A84FF")
 
     property bool _syncedOnce: false
@@ -31,6 +35,7 @@ Scope {
     }
 
     onIconStyleSourceChanged: if (_syncedOnce) syncDesktopTheme(darkMode)
+    onIconStyleToneChanged: if (_syncedOnce && (iconStyle === "clear" || iconStyle === "tinted")) syncDesktopTheme(darkMode)
     onAccentColorChanged: if (_syncedOnce && iconStyleSource === "wacos" && iconStyle === "tinted") syncDesktopTheme(darkMode)
 
     function autoIsDark() {
@@ -48,8 +53,10 @@ Scope {
     function syncDesktopTheme(isDark, skipClearSync) {
         _lastSyncedDark = isDark;
         _lastSyncedIconStyle = iconStyle;
+        var toned = iconStyle === "clear" || iconStyle === "tinted";
+        var iconDark = toned && iconStyleTone !== "auto" ? iconStyleTone === "dark" : isDark;
         var iconTheme = typeof IconCache.setThemeForStyle === "function"
-            ? IconCache.setThemeForStyle(iconStyle, isDark)
+            ? IconCache.setThemeForStyle(iconStyle, iconDark)
             : IconCache.setThemeForDark(isDark);
         if (iconTheme === "hicolor") iconTheme = "";
         var script = [
@@ -96,8 +103,8 @@ Scope {
         Quickshell.execDetached(["sh", "-c", script, "sh", isDark ? "1" : "0", iconTheme]);
         // Apps keep the theme above; the shell's own icon cache switches to the WacOS-styled pseudo theme.
         if (iconStyleSource === "wacos" && typeof IconCache.setThemeForStyleSource === "function")
-            IconCache.setThemeForStyleSource(iconStyle, isDark, "wacos", accentColor);
-        if (!skipClearSync && (iconStyle === "clear" || iconStyle === "tinted") && typeof IconCache.ensureClearThemes === "function")
+            IconCache.setThemeForStyleSource(iconStyle, iconDark, "wacos", accentColor);
+        if (!skipClearSync && toned && typeof IconCache.ensureClearThemes === "function")
             IconCache.ensureClearThemes();
     }
 

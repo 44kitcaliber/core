@@ -30,6 +30,9 @@
         "iconStyleSource": {
           "enum": ["lerp", "wacos"]
         },
+        "iconStyleTone": {
+          "enum": ["auto", "light", "dark"]
+        },
         "accentMode": {
           "type": "string",
           "enum": [

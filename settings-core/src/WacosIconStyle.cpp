@@ -5,6 +5,7 @@
 //            white with a 2 px drop shadow, and a specular rim lit from the top left.
 //  - tinted: the same glass, the body in the accent colour.
 // The dark and light appearances differ for clear and tinted (graphite glass in dark mode).
+// Folders and the Trash are not restyled (dark Clear only greys the Trash, as WacOS does).
 #include "WacosIconStyle.h"
 
 #include <QRegularExpression>
@@ -278,7 +279,28 @@ void darkIcon(int w, int h, unsigned char *px)
     }
 }
 
+// WacOS's dark Clear Trash: grey levels at 92 % luminance, no glass.
+void greyIcon(int w, int h, unsigned char *px)
+{
+    for (int i = 0; i < w * h; ++i) {
+        unsigned char *p = px + i * 4;
+        const float l = (0.2126f * p[2] + 0.7152f * p[1] + 0.0722f * p[0]) * 0.92f;
+        const unsigned char v = static_cast<unsigned char>(std::min<float>(std::lround(std::min(l, 255.0f)), p[3]));
+        p[0] = v;
+        p[1] = v;
+        p[2] = v;
+    }
+}
+
 } // namespace
+
+bool keepsOwnStyle(const QString &name)
+{
+    const QString n = name.trimmed().toLower();
+    return n.startsWith(QLatin1String("folder")) || n.startsWith(QLatin1String("user-trash"))
+        || n.startsWith(QLatin1String("trash")) || n == QLatin1String("inode-directory")
+        || n == QLatin1String("user-home") || n == QLatin1String("user-desktop");
+}
 
 QString themeName(const QString &base, const QString &style, bool dark, const QColor &accent)
 {
@@ -312,7 +334,7 @@ QString baseTheme(const QString &theme)
     return at > 0 ? theme.left(at) : theme;
 }
 
-void apply(QImage &image, const Spec &spec)
+void apply(QImage &image, const Spec &spec, const QString &name)
 {
     if (image.isNull())
         return;
@@ -322,6 +344,13 @@ void apply(QImage &image, const Spec &spec)
     if (image.bytesPerLine() != w * 4)
         return;
     unsigned char *px = image.bits();
+    if (keepsOwnStyle(name)) {
+        const QString n = name.trimmed().toLower();
+        const bool trash = n.startsWith(QLatin1String("user-trash")) || n.startsWith(QLatin1String("trash"));
+        if (trash && spec.style == QLatin1String("clear") && spec.dark)
+            greyIcon(w, h, px);
+        return;
+    }
     if (spec.style == QLatin1String("dark")) {
         darkIcon(w, h, px);
     } else {
