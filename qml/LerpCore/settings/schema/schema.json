@@ -197,6 +197,7 @@
         "uiSounds",
         "gamingMode",
         "gamingAuto",
+        "fullscreenReveal",
         "lockArtBackground",
         "lockClockStyle",
         "lockClockFont",
@@ -269,6 +270,9 @@
         },
         "helpBackingStyle": {
           "enum": ["lerp", "tahoe"]
+        },
+        "fullscreenReveal": {
+          "enum": ["off", "dwell", "doubleBump"]
         },
         "menuLabelInset": {
           "enum": ["tahoe", "lerp"]
@@ -477,7 +481,8 @@
         "accent",
         "fontFamily",
         "wallpaperPath",
-        "monitor"
+        "monitor",
+        "fullscreenReveal"
       ],
       "fields": {
         "appearanceMode": {
@@ -493,6 +498,9 @@
             "always",
             "never"
           ]
+        },
+        "fullscreenReveal": {
+          "enum": ["off", "dwell", "doubleBump"]
         },
         "desktopMenuStyle": {
           "enum": ["lerp", "tahoe"]

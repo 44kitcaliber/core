@@ -81,6 +81,20 @@ Scope {
         tpGestureVolume, tpGestureAppsGrid, tpGestureShowDesktop, tpGestureNotifications
     ].join("|")
 
+    // Settings → Desktop & Dock / Menu Bar → "Over full-screen apps". hyprlerp's
+    // layers:fullscreen_edge_reveal_{bottom,top}: 0 off, 1 rest at the edge, 2 hit the edge twice.
+    readonly property var dockCfg: Settings.dock || ({})
+    readonly property int dockFullscreenReveal: dockCfg.fullscreenReveal === "off" ? 0 : dockCfg.fullscreenReveal === "doubleBump" ? 2 : 1
+    readonly property int barFullscreenReveal: barCfg.fullscreenReveal === "off" ? 0 : barCfg.fullscreenReveal === "doubleBump" ? 2 : 1
+    readonly property string revealSig: dockFullscreenReveal + "|" + barFullscreenReveal
+
+    function applyFullscreenReveal() {
+        // the options exist only in hyprlerp, hence pcall
+        HyprlandRequest.request(Hyprland.requestSocketPath,
+            "eval pcall(hl.config, { layers = { fullscreen_edge_reveal_bottom = " + dockFullscreenReveal
+            + ", fullscreen_edge_reveal_top = " + barFullscreenReveal + " } })");
+    }
+
     // general:floating_placement exists only in the hyprlerp fork.
     readonly property bool windowPlacementSupported: Quickshell.env("LERP_COMPOSITOR") === "hyprlerp"
     property string windowPlacementApplied: ""
@@ -152,11 +166,13 @@ Scope {
         inputApplyT.restart();
         if (!shadowDefaults || shadowTouched) shadowApplyT.restart();
         applyWindowPlacement(centerNewWindows);
+        applyFullscreenReveal();
     }
 
     onInputSigChanged: if (Settings.ready) inputApplyT.restart()
     onShadowSigChanged: if (Settings.ready) { shadowTouched = true; shadowApplyT.restart(); }
     onCenterNewWindowsChanged: if (Settings.ready) applyWindowPlacement(centerNewWindows)
+    onRevealSigChanged: if (Settings.ready) applyFullscreenReveal()
 
     Timer {
         id: inputApplyT
