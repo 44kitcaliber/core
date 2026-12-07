@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 notify_user() {
     if command -v notify-send >/dev/null 2>&1; then

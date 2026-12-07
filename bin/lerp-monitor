@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Inspect Hyprland outputs and apply live monitor actions via hyprctl.
 
 set -u

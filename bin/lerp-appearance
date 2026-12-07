@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Adjust Hyprland appearance options and remember restore values per login.
 
 set -u

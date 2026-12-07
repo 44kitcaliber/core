@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # lerp-keybinds -- print the live Hyprland keybindings; lerp-dev builds the rows.
 
 case ${1:-} in
