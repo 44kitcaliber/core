@@ -6,15 +6,15 @@ QtObject {
 
     readonly property string fallbackId: "classic"
     property string variantsBaseUrl: ""
-    readonly property string id: (Settings.appearance && Settings.appearance.variant) ? String(Settings.appearance.variant) : root.fallbackId
-    readonly property bool classic: root.id !== "lerp"
-    readonly property bool lerp: root.id === "lerp"
+    readonly property string variantId: (Settings.appearance && Settings.appearance.variant) ? String(Settings.appearance.variant) : root.fallbackId
+    readonly property bool classic: root.variantId !== "lerp"
+    readonly property bool lerp: root.variantId === "lerp"
 
     property var pack: null
     property Component packComponent: null
     property string packId: ""
     property string loadError: ""
-    readonly property bool fellBack: root.packId !== "" && root.packId !== root.id
+    readonly property bool fellBack: root.packId !== "" && root.packId !== root.variantId
 
     readonly property bool designPending: root.pack ? root.pack.designPending === true : root.lerp
     readonly property string name: (root.pack && root.pack.name) ? String(root.pack.name) : (root.classic ? "Lerp Classic" : "Lerp")
@@ -34,7 +34,7 @@ QtObject {
     }
 
     function loadPack() {
-        var wanted = root.id;
+        var wanted = root.variantId;
         var loadedId = wanted;
         var component = Qt.createComponent(root.packUrl(wanted));
         if (!component || component.status === Component.Error) {
@@ -67,6 +67,6 @@ QtObject {
         root.loadError = "";
     }
 
-    onIdChanged: root.loadPack()
+    onVariantIdChanged: root.loadPack()
     Component.onCompleted: root.loadPack()
 }
