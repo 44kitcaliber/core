@@ -40,6 +40,8 @@ QtObject {
     }
     readonly property real liquid: mode === "liquid" ? setting("liquid") : 0
     readonly property real rim: setting("rim")
+    // Menu drop-shadow opacity multiplier (MenuGlassChrome): 1 = Lerp, Tahoe preset 1.2.
+    readonly property real menuShadow: Math.max(0, Math.min(2, Number(setting("menuShadow", 1.0))))
     readonly property real grain: setting("grain")
     readonly property real blur: setting("blur")
 
