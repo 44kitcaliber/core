@@ -63,6 +63,8 @@ Item {
         function displays(): string {
             var list = (DisplayService.monList || []).map(function(m) {
                 m = m || {};
+                var fmt = typeof m.currentFormat === "string" ? m.currentFormat : "";
+                var hw = m.hardwareDetails && typeof m.hardwareDetails === "object" ? m.hardwareDetails : {};
                 return {
                     name: m.name || "",
                     description: m.description || "",
@@ -74,21 +76,31 @@ Item {
                     y: m.y || 0,
                     availableModes: m.availableModes || [],
                     transform: m.transform || 0,
-                    disabled: m.disabled === true
+                    disabled: m.disabled === true,
+                    bitdepth: fmt.indexOf("2101010") >= 0 ? 10 : 8,
+                    colorManagement: typeof m.colorManagementPreset === "string" ? m.colorManagementPreset : "srgb",
+                    hdrCapable: hw.hdr === true,
+                    vrrCapable: hw.vrrCapable === true,
+                    vrr: m.vrr === true
                 };
             });
+            var savedOptions = (DisplayService.displays && DisplayService.displays.options
+                && typeof DisplayService.displays.options === "object")
+                ? DisplayService.displays.options : ({});
             return JSON.stringify({
                 monList: list,
                 monitorPrimary: DisplayService.monitorPrimary || "",
                 pendingOut: DisplayService.pendingOut || "",
                 pendingScale: DisplayService.pendingOut !== "" ? (DisplayService.pendingScale || 0) : 0,
-                revertLeft: DisplayService.revertLeft || 0
+                revertLeft: DisplayService.revertLeft || 0,
+                savedOptions: savedOptions
             });
         }
         function displayTryMode(out: string, mode: string): void { DisplayService.tryMode(out, mode); }
         function displayTryPosition(out: string, pos: string): void { DisplayService.tryPosition(out, pos); }
         function displayTryScale(out: string, scale: real): void { DisplayService.tryScale(out, scale); }
         function displaySetScale(out: string, scale: real): void { DisplayService.setScale(out, scale); }
+        function displaySetOption(out: string, key: string, value: string): void { DisplayService.setOption(out, key, value); }
         function displayKeep(): void { DisplayService.keepMode(); }
         function displayRevert(): void { DisplayService.revertMode(); }
         function displaySetPrimary(name: string): void { DisplayService.setPrimary(name); }

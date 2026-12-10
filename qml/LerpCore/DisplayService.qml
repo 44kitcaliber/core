@@ -154,16 +154,51 @@ Scope {
         return typeof scale === "number" && isFinite(scale) && scale > 0;
     }
 
+    function bitdepthValid(value) {
+        var n = Number(value);
+        return n === 8 || n === 10;
+    }
+
+    function cmValid(value) {
+        if (typeof value !== "string")
+            return false;
+        var v = value.trim().toLowerCase();
+        return v === "" || v === "auto" || v === "srgb" || v === "wide"
+            || v === "hdr" || v === "hdredid" || v === "dcip3" || v === "dp3" || v === "adobe";
+    }
+
+    function vrrValid(value) {
+        var n = Number(value);
+        return n === 0 || n === 1 || n === 2;
+    }
+
+    function savedOptionsFor(out) {
+        if (!plainObject(displays) || !plainObject(displays.options))
+            return null;
+        var o = displays.options[out];
+        return plainObject(o) ? o : null;
+    }
+
     function luaString(value) {
         return String(value || "").split("\\").join("\\\\").split('"').join('\\"');
     }
 
-    function emitMonitor(out, mode, pos, scale) {
+    function emitMonitor(out, mode, pos, scale, opts) {
+        var o = plainObject(opts) ? opts : savedOptionsFor(out);
+        var extra = "";
+        if (o) {
+            if (bitdepthValid(o.bitdepth))
+                extra += ", bitdepth = " + Number(o.bitdepth);
+            if (typeof o.cm === "string" && o.cm.trim() !== "" && cmValid(o.cm))
+                extra += ', cm = "' + luaString(o.cm.trim().toLowerCase()) + '"';
+            if (vrrValid(o.vrr))
+                extra += ", vrr = " + Number(o.vrr);
+        }
         var reply = HyprlandRequest.request(Hyprland.requestSocketPath,
             'eval hl.monitor({ output = "' + luaString(out)
             + '", mode = "' + luaString(mode)
             + '", position = "' + luaString(pos)
-            + '", scale = ' + Number(scale) + ' })');
+            + '", scale = ' + Number(scale) + extra + ' })');
         if (reply && reply !== "ok")
             console.warn("DisplayService: monitor eval failed for " + out + ": " + reply);
         refreshSoon.restart();
@@ -312,6 +347,64 @@ Scope {
         geometry[out] = { pos: pos, scale: scale };
         merged.modes = modes;
         merged.geometry = geometry;
+        displays = merged;
+        save();
+    }
+
+    function setOption(out, key, value) {
+        var monitor = reachableMonitor(out);
+        if (!monitor)
+            return;
+        var k = String(key || "").trim();
+        var merged = completeState();
+        var options = plainObject(merged.options) ? Object.assign({}, merged.options) : {};
+        var cur = plainObject(options[out]) ? Object.assign({}, options[out]) : {};
+
+        if (k === "bitdepth") {
+            var b = Number(value);
+            if (!bitdepthValid(b)) {
+                console.warn("DisplayService: rejected bitdepth " + value);
+                return;
+            }
+            cur.bitdepth = b;
+        } else if (k === "cm") {
+            var cm = String(value || "").trim().toLowerCase();
+            if (!cmValid(cm)) {
+                console.warn("DisplayService: rejected cm " + value);
+                return;
+            }
+            if (cm === "")
+                delete cur.cm;
+            else
+                cur.cm = cm;
+            // Enabling HDR requires 10-bit to avoid Hyprland's 8-bit banding warning.
+            if ((cm === "hdr" || cm === "hdredid") && cur.bitdepth !== 10)
+                cur.bitdepth = 10;
+        } else if (k === "vrr") {
+            var v = Number(value);
+            if (!vrrValid(v)) {
+                console.warn("DisplayService: rejected vrr " + value);
+                return;
+            }
+            cur.vrr = v;
+        } else {
+            console.warn("DisplayService: unknown display option " + k);
+            return;
+        }
+
+        var mode = pendingOut === out ? pendingMode : modeOf(monitor);
+        var pos = pendingOut === out ? pendingPos : geometryOf(monitor).pos;
+        var scale = pendingOut === out ? pendingScale : geometryOf(monitor).scale;
+        emitMonitor(out, mode, pos, scale, cur);
+
+        var modes = Object.assign({}, merged.modes);
+        var geometry = Object.assign({}, merged.geometry);
+        modes[out] = mode;
+        geometry[out] = { pos: pos, scale: scale };
+        options[out] = cur;
+        merged.modes = modes;
+        merged.geometry = geometry;
+        merged.options = options;
         displays = merged;
         save();
     }
